@@ -28,7 +28,9 @@ export const TICKETS_DISK = 'tickets';
         }
         return {
           default: TICKETS_DISK,
-          disks: { [TICKETS_DISK]: new LocalDisk({ root: `${config.get('STORAGE_ROOT')}/tickets` }) },
+          disks: {
+            [TICKETS_DISK]: new LocalDisk({ root: `${config.get('STORAGE_ROOT')}/tickets` }),
+          },
         };
       },
     }),
