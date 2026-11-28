@@ -31,9 +31,14 @@ export function SiteHeader() {
         <Link href="/" className="text-lg font-semibold">
           Resell
         </Link>
-        <Suspense fallback={<span className="h-9 w-16 animate-pulse rounded-lg bg-zinc-100" />}>
-          <UserNav />
-        </Suspense>
+        <nav className="flex items-center gap-4">
+          <Link href="/sell" className="text-sm font-medium text-zinc-700 hover:text-zinc-900">
+            Sell
+          </Link>
+          <Suspense fallback={<span className="h-9 w-16 animate-pulse rounded-lg bg-zinc-100" />}>
+            <UserNav />
+          </Suspense>
+        </nav>
       </div>
     </header>
   );

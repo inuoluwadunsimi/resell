@@ -7,7 +7,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     credentials: 'same-origin',
     headers: {
       Accept: 'application/json',
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      // JSON bodies only; FormData sets its own multipart boundary.
+      ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
       ...init.headers,
     },
   });
@@ -22,3 +23,11 @@ export const post = <T>(path: string, data?: unknown) =>
 export const patch = <T>(path: string, data: unknown) =>
   api<T>(path, { method: 'PATCH', body: JSON.stringify(data) });
 export const del = (path: string) => api<void>(path, { method: 'DELETE' });
+
+export const put = <T>(path: string, data: unknown) =>
+  api<T>(path, { method: 'PUT', body: JSON.stringify(data) });
+export const upload = <T>(path: string, file: File, field = 'file') => {
+  const form = new FormData();
+  form.append(field, file);
+  return api<T>(path, { method: 'POST', body: form });
+};

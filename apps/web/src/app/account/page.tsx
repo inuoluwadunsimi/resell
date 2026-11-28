@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { BankAccounts } from '@/components/bank-accounts';
 import { ProfileForm } from '@/components/profile-form';
@@ -38,6 +39,13 @@ async function AccountDetails() {
           </p>
         </div>
         <BankAccounts />
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">Selling</h2>
+        <Link href="/account/listings" className="text-sm font-medium underline underline-offset-4">
+          My listings →
+        </Link>
       </section>
 
       <div>

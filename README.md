@@ -37,6 +37,14 @@ Sign-in is passwordless: a 6-digit code by SMS (Termii) or email (Resend). Witho
 Adding payout bank accounts needs a Paystack **test** secret key (`sk_test_...`) in
 `PAYSTACK_SECRET_KEY`; without it the bank endpoints answer 503.
 
+### Ticket files
+
+Uploaded tickets are private. Locally they're written to `apps/api/storage/` (gitignored); in
+production set `STORAGE_DRIVER=s3` with a Cloudflare R2 bucket (`S3_ENDPOINT`, `S3_TICKETS_BUCKET`,
+and the R2 API token as `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`). Every upload is scanned
+for barcodes (QR, PDF417, Aztec…) and fingerprinted, so the same ticket can't be on two live
+listings — even re-saved or screenshotted.
+
 ### How the web app talks to the API
 
 The browser only ever calls `/api/*` on the web origin; Next.js rewrites those to
