@@ -17,14 +17,15 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@nestjs/authentication": "^0.1.8",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",
     "@nestjs/drizzle": "^0.0.2",
     "@nestjs/platform-express": "^12.6.3",
+    "@nestjs/throttler": "^6.8.0",
     "@resell/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "helmet": "^8.3.0",
     "ioredis": "^6.1.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",

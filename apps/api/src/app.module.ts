@@ -1,10 +1,55 @@
-import { Module } from '@nestjs/common';
+import { Module, StandardSchemaValidationPipe } from '@nestjs/common';
+import { APP_GUARD, APP_PIPE } from '@nestjs/core';
+import type { IncomingHttpHeaders } from 'node:http';
+import { AuthenticationModule } from '@nestjs/authentication';
+import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AuthModule } from './auth/auth.module.js';
 import { AppConfigModule } from './config/config.module.js';
+import { AppConfig } from './config/config.service.js';
 import { DatabaseModule } from './db/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { RedisThrottlerStorage } from './throttler/redis-throttler.storage.js';
+import { ThrottlerStorageModule } from './throttler/throttler-storage.module.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
-  imports: [AppConfigModule, DatabaseModule, RedisModule, HealthModule],
+  imports: [
+    AppConfigModule,
+    DatabaseModule,
+    RedisModule,
+    ThrottlerModule.forRootAsync({
+      imports: [ThrottlerStorageModule],
+      useFactory: (storage: RedisThrottlerStorage) => ({
+        // Per IP, on every route. Routes tighten this with @Throttle().
+        throttlers: [{ name: 'default', ttl: minutes(1), limit: 120 }],
+        storage,
+      }),
+      inject: [RedisThrottlerStorage],
+    }),
+    // Must come before any module whose routes need the user.
+    AuthenticationModule.forRootAsync({
+      inject: [AppConfig],
+      useFactory: (config: AppConfig) => ({
+        session: {
+          absoluteTtl: '30d',
+          idleTtl: '7d',
+          trustedOrigins: config.get('CORS_ORIGINS'),
+          metadata: (req: { headers: IncomingHttpHeaders; ip?: string }) => ({
+            userAgent: req.headers['user-agent']?.slice(0, 256) ?? null,
+            ip: req.ip ?? null,
+          }),
+        },
+      }),
+    }),
+    HealthModule,
+    UsersModule,
+    AuthModule,
+  ],
+  providers: [
+    { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
+    // Root-module guard: runs before the authentication guard, so guessed cookies count too.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}

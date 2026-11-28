@@ -1,4 +1,5 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common';
+import { Public } from '@nestjs/authentication';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import type { HealthResponse } from '@resell/shared';
 import { sql } from 'drizzle-orm';
@@ -25,6 +26,7 @@ async function probe(check: () => Promise<unknown>): Promise<'up' | 'down'> {
   }
 }
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(

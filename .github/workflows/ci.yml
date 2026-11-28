@@ -36,6 +36,7 @@ jobs:
       NODE_ENV: test
       DATABASE_URL: postgres://resell:resell@localhost:5432/resell
       REDIS_URL: redis://localhost:6379
+      OTP_SECRET: ci-otp-secret-not-used-in-production-0123456789
       NEXT_PUBLIC_API_URL: http://localhost:4000/v1
 
     steps:

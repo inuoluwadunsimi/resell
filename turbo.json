@@ -8,7 +8,16 @@
     "REDIS_URL",
     "CORS_ORIGINS",
     "FEE_SELLER_BPS",
-    "FEE_BUYER_BPS"
+    "FEE_BUYER_BPS",
+    "TRUST_PROXY",
+    "OTP_SECRET",
+    "OTP_TTL_SECONDS",
+    "RESEND_API_KEY",
+    "EMAIL_FROM",
+    "TERMII_*",
+    "PAYSTACK_*",
+    "TEST_DATABASE_URL",
+    "TEST_REDIS_URL"
   ],
   "tasks": {
     "build": {

@@ -1,0 +1,57 @@
+import 'reflect-metadata';
+import type { INestApplication } from '@nestjs/common';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
+import type { OtpChannel } from '@resell/shared';
+import { AppModule } from '../src/app.module.js';
+import { OTP_SENDERS, type OtpSender } from '../src/auth/otp-sender.js';
+import { configureApp } from '../src/bootstrap.js';
+
+/** Captures codes instead of sending them. */
+export class CapturingSender implements OtpSender {
+  readonly sent: { destination: string; code: string }[] = [];
+  failNext = false;
+
+  async send(destination: string, code: string): Promise<void> {
+    if (this.failNext) {
+      this.failNext = false;
+      throw new Error('provider down');
+    }
+    this.sent.push({ destination, code });
+  }
+
+  lastCodeFor(destination: string): string {
+    const entry = this.sent.findLast((s) => s.destination === destination);
+    if (!entry) throw new Error(`No code sent to ${destination}`);
+    return entry.code;
+  }
+}
+
+export interface TestApp {
+  app: INestApplication;
+  senders: Record<OtpChannel, CapturingSender>;
+}
+
+export async function createTestApp(
+  customize: (builder: TestingModuleBuilder) => TestingModuleBuilder = (b) => b,
+): Promise<TestApp> {
+  const senders = { email: new CapturingSender(), sms: new CapturingSender() };
+  const moduleRef = await customize(
+    Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(OTP_SENDERS)
+      .useValue(senders),
+  ).compile();
+  const app = moduleRef.createNestApplication({ logger: ['error'] });
+  configureApp(app);
+  await app.init();
+  return { app, senders };
+}
+
+/** `name=value` pairs from Set-Cookie headers, ready for a Cookie header. */
+export function cookiesFrom(setCookie: string | string[] | undefined): string {
+  const list = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];
+  return list.map((c) => c.split(';')[0]).join('; ');
+}
+
+let counter = 0;
+export const uniqueEmail = () => `user${Date.now()}${counter++}@example.com`;
+export const uniquePhone = () => `+23480${String(Date.now() + counter++).slice(-8)}`;
