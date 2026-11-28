@@ -24,6 +24,16 @@ export class RedisModule implements OnApplicationShutdown {
   constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
   async onApplicationShutdown(): Promise<void> {
-    await this.redis.quit().catch(() => this.redis.disconnect());
+    // QUIT is only answered by a live connection; while Redis is unreachable
+    // it would wait forever and block process exit, so drop the socket instead.
+    if (this.redis.status !== 'ready') {
+      this.redis.disconnect();
+      return;
+    }
+    await Promise.race([
+      this.redis.quit(),
+      new Promise((resolve) => setTimeout(resolve, 2_000).unref()),
+    ]).catch(() => undefined);
+    this.redis.disconnect();
   }
 }
