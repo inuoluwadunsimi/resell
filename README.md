@@ -20,13 +20,29 @@ Requirements: Node 22+, pnpm 12, PostgreSQL 16 and Redis 7 (local install or `do
 
 ```bash
 pnpm install
-cp apps/api/.env.example apps/api/.env
+cp apps/api/.env.example apps/api/.env      # then set OTP_SECRET (openssl rand -hex 32)
 cp apps/web/.env.example apps/web/.env.local
-pnpm db:migrate        # apply Drizzle migrations
+pnpm db:migrate        # apply Drizzle migrations (re-run after every pull)
 pnpm dev               # api on :4000, web on :3000
 ```
 
 Health check: `curl localhost:4000/v1/health`
+
+### Signing in locally
+
+Sign-in is passwordless: a 6-digit code by SMS (Termii) or email (Resend). Without
+`TERMII_API_KEY` / `RESEND_API_KEY`, the API **logs the code** instead of sending it — look for
+`[dev] email code for ...` in the API output.
+
+Adding payout bank accounts needs a Paystack **test** secret key (`sk_test_...`) in
+`PAYSTACK_SECRET_KEY`; without it the bank endpoints answer 503.
+
+### How the web app talks to the API
+
+The browser only ever calls `/api/*` on the web origin; Next.js rewrites those to
+`API_INTERNAL_URL`. The session cookie (`__Host-sid`, HttpOnly, Secure, SameSite=Lax) is
+therefore first-party, there is no CORS in production, and server components forward the
+cookie when they call the API (`apps/web/src/lib/api/server.ts`).
 
 ## Scripts
 
@@ -50,5 +66,6 @@ Health check: `curl localhost:4000/v1/health`
 
 ## Deployment
 
-- `apps/web` → Vercel
-- `apps/api`, Postgres, Redis → Railway (run `pnpm db:migrate` as the pre-deploy step)
+- `apps/web` → Vercel, with `API_INTERNAL_URL` pointing at the Railway API.
+- `apps/api`, Postgres, Redis → Railway (run `pnpm db:migrate` as the pre-deploy step).
+  Set `CORS_ORIGINS` to the web origin(s) and `TRUST_PROXY` so rate limits see client IPs.

@@ -1,7 +1,8 @@
 import type { NextConfig } from 'next';
 
+const apiUrl = (process.env.API_INTERNAL_URL ?? 'http://localhost:4000/v1').replace(/\/$/, '');
+
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -11,6 +12,10 @@ const nextConfig: NextConfig = {
         as: '*.css',
       },
     },
+  },
+  // Browser -> /api/* -> NestJS. Keeps the session cookie first-party and avoids CORS.
+  async rewrites() {
+    return [{ source: '/api/:path*', destination: `${apiUrl}/:path*` }];
   },
 };
 

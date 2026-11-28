@@ -6,14 +6,7 @@ const example = computeFees(nairaToKobo(50_000));
 
 export default function Home() {
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-16">
-      <header className="flex items-center justify-between">
-        <span className="text-lg font-semibold">Resell</span>
-        <Suspense fallback={<ApiStatusFallback />}>
-          <ApiStatus />
-        </Suspense>
-      </header>
-
+    <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-12">
       <section className="flex flex-col gap-3">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
           Can&apos;t make the show? Resell your ticket.
@@ -33,6 +26,12 @@ export default function Home() {
           <dd className="text-right">{formatNaira(example.sellerPayout)}</dd>
         </dl>
       </section>
+
+      <footer>
+        <Suspense fallback={<ApiStatusFallback />}>
+          <ApiStatus />
+        </Suspense>
+      </footer>
     </main>
   );
 }

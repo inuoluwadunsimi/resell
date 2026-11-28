@@ -1,9 +1,10 @@
 import { healthResponseSchema } from '@resell/shared';
-import { ApiError, apiFetch } from '@/lib/api';
+import { serverApi } from '@/lib/api/server';
+import { ApiError } from '@/lib/api/errors';
 
 async function getStatus(): Promise<'ok' | 'degraded' | 'offline'> {
   try {
-    return healthResponseSchema.parse(await apiFetch('/health')).status;
+    return healthResponseSchema.parse(await serverApi('/health')).status;
   } catch (error) {
     if (error instanceof ApiError && error.status === 503) return 'degraded';
     return 'offline';
