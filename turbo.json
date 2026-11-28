@@ -17,7 +17,11 @@
     "TERMII_*",
     "PAYSTACK_*",
     "TEST_DATABASE_URL",
-    "TEST_REDIS_URL"
+    "TEST_REDIS_URL",
+    "STORAGE_*",
+    "S3_*",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY"
   ],
   "tasks": {
     "build": {

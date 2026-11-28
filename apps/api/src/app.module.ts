@@ -9,6 +9,8 @@ import { AppConfigModule } from './config/config.module.js';
 import { AppConfig } from './config/config.service.js';
 import { DatabaseModule } from './db/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { ListingsModule } from './listings/listings.module.js';
+import { AppStorageModule } from './storage/storage.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { RedisThrottlerStorage } from './throttler/redis-throttler.storage.js';
 import { ThrottlerStorageModule } from './throttler/throttler-storage.module.js';
@@ -20,6 +22,7 @@ import { UsersModule } from './users/users.module.js';
     AppConfigModule,
     DatabaseModule,
     RedisModule,
+    AppStorageModule,
     ThrottlerModule.forRootAsync({
       imports: [ThrottlerStorageModule],
       useFactory: (storage: RedisThrottlerStorage) => ({
@@ -58,6 +61,7 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     AuthModule,
     BankingModule,
+    ListingsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },

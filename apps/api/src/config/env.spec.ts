@@ -45,9 +45,9 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, OTP_SECRET: 'short' })).toThrow(/OTP_SECRET/);
   });
 
-  it('requires provider secrets in production', () => {
+  it('requires provider secrets and object storage in production', () => {
     expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow(
-      /RESEND_API_KEY[\s\S]*EMAIL_FROM[\s\S]*TERMII_API_KEY[\s\S]*PAYSTACK_SECRET_KEY/,
+      /RESEND_API_KEY[\s\S]*EMAIL_FROM[\s\S]*TERMII_API_KEY[\s\S]*PAYSTACK_SECRET_KEY[\s\S]*STORAGE_DRIVER/,
     );
   });
 });

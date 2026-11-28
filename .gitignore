@@ -16,3 +16,6 @@ next-env.d.ts
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Local file storage (STORAGE_DRIVER=local)
+storage/

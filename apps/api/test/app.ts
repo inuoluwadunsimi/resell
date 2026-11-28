@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
+import { InMemoryDisk, STORAGE_MODULE_OPTIONS } from '@nestjs/storage';
 import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import type { OtpChannel } from '@resell/shared';
 import type { Redis } from 'ioredis';
@@ -31,16 +32,21 @@ export class CapturingSender implements OtpSender {
 export interface TestApp {
   app: INestApplication;
   senders: Record<OtpChannel, CapturingSender>;
+  tickets: InMemoryDisk;
 }
 
 export async function createTestApp(
   customize: (builder: TestingModuleBuilder) => TestingModuleBuilder = (b) => b,
 ): Promise<TestApp> {
   const senders = { email: new CapturingSender(), sms: new CapturingSender() };
+  // Ticket files go to memory, never to the developer's disk.
+  const tickets = new InMemoryDisk();
   const moduleRef = await customize(
     Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(OTP_SENDERS)
-      .useValue(senders),
+      .useValue(senders)
+      .overrideProvider(STORAGE_MODULE_OPTIONS)
+      .useValue({ default: 'tickets', disks: { tickets } }),
   ).compile();
   const app = moduleRef.createNestApplication({ logger: ['error'] });
   configureApp(app);
@@ -49,7 +55,7 @@ export async function createTestApp(
   const redis = app.get<Redis>(REDIS);
   const keys = await redis.keys('throttle:*');
   if (keys.length) await redis.del(...keys);
-  return { app, senders };
+  return { app, senders, tickets };
 }
 
 /** `name=value` pairs from Set-Cookie headers, ready for a Cookie header. */
@@ -61,3 +67,22 @@ export function cookiesFrom(setCookie: string | string[] | undefined): string {
 let counter = 0;
 export const uniqueEmail = () => `user${Date.now()}${counter++}@example.com`;
 export const uniquePhone = () => `+23480${String(Date.now() + counter++).slice(-8)}`;
+
+/** Signs a fresh user in by email; returns their session cookie and id. */
+export async function signInNewUser(t: TestApp): Promise<{ cookie: string; userId: string }> {
+  const { default: request } = await import('supertest');
+  const destination = uniqueEmail();
+  await request(t.app.getHttpServer())
+    .post('/v1/auth/otp/request')
+    .send({ channel: 'email', destination })
+    .expect(202);
+  const code = t.senders.email.lastCodeFor(destination);
+  const res = await request(t.app.getHttpServer())
+    .post('/v1/auth/otp/verify')
+    .send({ channel: 'email', destination, code })
+    .expect(200);
+  return {
+    cookie: cookiesFrom(res.headers['set-cookie']),
+    userId: (res.body as { user: { id: string } }).user.id,
+  };
+}

@@ -50,6 +50,13 @@ export const envSchema = z
 
     PAYSTACK_SECRET_KEY: optionalString,
     PAYSTACK_BASE_URL: z.url().default('https://api.paystack.co'),
+
+    /** Private ticket files: a local folder in development, S3/R2 in production. */
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    STORAGE_ROOT: z.string().default('storage'),
+    S3_ENDPOINT: z.url().optional(),
+    S3_REGION: z.string().default('auto'),
+    S3_TICKETS_BUCKET: z.string().default('resell-tickets'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -62,6 +69,13 @@ export const envSchema = z
       if (!env[key]) {
         ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required in production` });
       }
+    }
+    if (env.STORAGE_DRIVER !== 's3') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STORAGE_DRIVER'],
+        message: 'STORAGE_DRIVER must be s3 in production (local disks are lost on redeploy)',
+      });
     }
   });
 
