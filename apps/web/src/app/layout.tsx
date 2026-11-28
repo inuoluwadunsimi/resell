@@ -3,7 +3,8 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: { default: 'Resell', template: '%s · Resell' },
-  description: "Resell event tickets you can't use — fixed price or auction, paid safely via escrow.",
+  description:
+    "Resell event tickets you can't use — fixed price or auction, paid safely via escrow.",
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
