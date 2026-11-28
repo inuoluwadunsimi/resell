@@ -1,0 +1,9 @@
+{
+  "extends": "@resell/tsconfig/library.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "types": ["vitest/globals"]
+  },
+  "include": ["src"]
+}
