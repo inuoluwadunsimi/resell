@@ -1,0 +1,88 @@
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import type { Bank } from '@resell/shared';
+import { fetchJson } from '../common/http.js';
+import { AppConfig } from '../config/config.service.js';
+
+interface PaystackEnvelope<T> {
+  status: boolean;
+  message: string;
+  data: T;
+  meta?: { next?: string | null };
+}
+
+interface PaystackBank {
+  name: string;
+  code: string;
+  active: boolean;
+  is_deleted: boolean | null;
+  currency: string;
+}
+
+/** Thin typed client for the Paystack endpoints we use. Errors surface as UpstreamError. */
+@Injectable()
+export class PaystackClient {
+  constructor(private readonly config: AppConfig) {}
+
+  async listNigerianBanks(): Promise<Bank[]> {
+    const banks = new Map<string, Bank>();
+    let cursor: string | null | undefined;
+    // Cursor pagination; cap pages defensively.
+    for (let page = 0; page < 20; page++) {
+      const query = new URLSearchParams({
+        country: 'nigeria',
+        currency: 'NGN',
+        perPage: '100',
+        use_cursor: 'true',
+      });
+      if (cursor) query.set('next', cursor);
+      const res = await this.request<PaystackBank[]>(`/bank?${query}`);
+      for (const bank of res.data) {
+        if (bank.active && !bank.is_deleted && bank.currency === 'NGN' && !banks.has(bank.code)) {
+          banks.set(bank.code, { code: bank.code, name: bank.name.trim() });
+        }
+      }
+      cursor = res.meta?.next;
+      if (!cursor) break;
+    }
+    return [...banks.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async resolveAccount(bankCode: string, accountNumber: string): Promise<{ accountName: string }> {
+    const query = new URLSearchParams({ account_number: accountNumber, bank_code: bankCode });
+    const res = await this.request<{ account_number: string; account_name: string }>(
+      `/bank/resolve?${query}`,
+    );
+    return { accountName: res.data.account_name.trim() };
+  }
+
+  async createTransferRecipient(input: {
+    name: string;
+    accountNumber: string;
+    bankCode: string;
+  }): Promise<{ recipientCode: string }> {
+    const res = await this.request<{ recipient_code: string }>('/transferrecipient', {
+      method: 'POST',
+      body: JSON.stringify({
+        type: 'nuban',
+        name: input.name,
+        account_number: input.accountNumber,
+        bank_code: input.bankCode,
+        currency: 'NGN',
+      }),
+    });
+    return { recipientCode: res.data.recipient_code };
+  }
+
+  private async request<T>(path: string, init: RequestInit = {}): Promise<PaystackEnvelope<T>> {
+    const key = this.config.get('PAYSTACK_SECRET_KEY');
+    if (!key) throw new ServiceUnavailableException('Payments are not configured');
+    return fetchJson<PaystackEnvelope<T>>(
+      'paystack',
+      `${this.config.get('PAYSTACK_BASE_URL')}${path}`,
+      {
+        ...init,
+        headers: { Authorization: `Bearer ${key}`, ...init.headers },
+      },
+    );
+  }
+}

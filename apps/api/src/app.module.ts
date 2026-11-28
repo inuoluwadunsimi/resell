@@ -4,6 +4,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module.js';
+import { BankingModule } from './banking/banking.module.js';
 import { AppConfigModule } from './config/config.module.js';
 import { AppConfig } from './config/config.service.js';
 import { DatabaseModule } from './db/database.module.js';
@@ -11,6 +12,7 @@ import { HealthModule } from './health/health.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { RedisThrottlerStorage } from './throttler/redis-throttler.storage.js';
 import { ThrottlerStorageModule } from './throttler/throttler-storage.module.js';
+import { sessionTracker } from './throttler/trackers.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -21,8 +23,18 @@ import { UsersModule } from './users/users.module.js';
     ThrottlerModule.forRootAsync({
       imports: [ThrottlerStorageModule],
       useFactory: (storage: RedisThrottlerStorage) => ({
-        // Per IP, on every route. Routes tighten this with @Throttle().
-        throttlers: [{ name: 'default', ttl: minutes(1), limit: 120 }],
+        throttlers: [
+          // Per IP, on every route. Public routes tighten this with @Throttle().
+          { name: 'default', ttl: minutes(1), limit: 120 },
+          // Per session, for signed-in routes; routes tighten it with @Throttle({ session }).
+          {
+            name: 'session',
+            ttl: minutes(1),
+            limit: 120,
+            getTracker: (req) => sessionTracker(req as { headers: IncomingHttpHeaders }),
+            skipIf: (ctx) => !sessionTracker(ctx.switchToHttp().getRequest()),
+          },
+        ],
         storage,
       }),
       inject: [RedisThrottlerStorage],
@@ -45,6 +57,7 @@ import { UsersModule } from './users/users.module.js';
     HealthModule,
     UsersModule,
     AuthModule,
+    BankingModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },

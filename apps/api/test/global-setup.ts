@@ -22,7 +22,7 @@ export default async function setup(): Promise<void> {
 
   const pool = new pg.Pool({ connectionString: DATABASE_URL });
   await migrate(drizzle(pool), { migrationsFolder: './drizzle' });
-  await pool.query('truncate table users, sessions cascade');
+  await pool.query('truncate table users, sessions, bank_accounts cascade');
   await pool.end();
 
   const redis = new Redis(REDIS_URL);

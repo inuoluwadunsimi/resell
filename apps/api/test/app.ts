@@ -2,9 +2,11 @@ import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import type { OtpChannel } from '@resell/shared';
+import type { Redis } from 'ioredis';
 import { AppModule } from '../src/app.module.js';
 import { OTP_SENDERS, type OtpSender } from '../src/auth/otp-sender.js';
 import { configureApp } from '../src/bootstrap.js';
+import { REDIS } from '../src/redis/redis.module.js';
 
 /** Captures codes instead of sending them. */
 export class CapturingSender implements OtpSender {
@@ -43,6 +45,10 @@ export async function createTestApp(
   const app = moduleRef.createNestApplication({ logger: ['error'] });
   configureApp(app);
   await app.init();
+  // Every suite shares one client IP; start each with fresh rate-limit counters (test Redis db only).
+  const redis = app.get<Redis>(REDIS);
+  const keys = await redis.keys('throttle:*');
+  if (keys.length) await redis.del(...keys);
   return { app, senders };
 }
 
