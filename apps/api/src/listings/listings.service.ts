@@ -14,7 +14,6 @@ import {
   AUCTION_END_BEFORE_EVENT_MINUTES,
   AUCTION_MAX_DURATION_DAYS,
   AUCTION_MIN_DURATION_MINUTES,
-  NEW_SELLER_ACTIVE_LISTING_LIMIT,
   TICKET_CONTENT_TYPES,
   type ListingInput,
 } from '@resell/shared';
@@ -24,7 +23,6 @@ import {
   listings,
   ticketAssets,
   ticketFingerprints,
-  users,
   type EventRow,
   type ListingRow,
 } from '../db/schema/index.js';
@@ -37,7 +35,6 @@ import {
   UnreadableFileError,
 } from '../tickets/barcode-scanner.js';
 import { fingerprintsFor } from '../tickets/fingerprints.js';
-import { liveListing } from './listing-conditions.js';
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -249,8 +246,6 @@ export class ListingsService {
 
   async publish(sellerId: string, id: string): Promise<void> {
     await this.db.transaction(async (tx) => {
-      // Lock the seller first: serialises their publishes, so the active-listing limit holds.
-      await tx.select({ id: users.id }).from(users).where(eq(users.id, sellerId)).for('update');
       const listing = await this.lockOwnedDraft(tx, sellerId, id);
       const event = await this.events.getRow(listing.eventId);
       if (!event) throw new NotFoundException('Event not found');
@@ -278,18 +273,6 @@ export class ListingsService {
         throw unprocessable(
           'payout_account_required',
           'Add a payout bank account before publishing',
-        );
-      }
-
-      // TODO(M4): raise the limit for sellers with completed sales.
-      const [active] = await tx
-        .select({ n: count() })
-        .from(listings)
-        .where(and(eq(listings.sellerId, sellerId), liveListing()));
-      if ((active?.n ?? 0) >= NEW_SELLER_ACTIVE_LISTING_LIMIT) {
-        throw unprocessable(
-          'active_listing_limit',
-          `New sellers can have up to ${NEW_SELLER_ACTIVE_LISTING_LIMIT} active listings at a time`,
         );
       }
 

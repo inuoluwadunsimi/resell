@@ -1,5 +1,4 @@
 import {
-  NEW_SELLER_ACTIVE_LISTING_LIMIT,
   eventDetailSchema,
   publicListingSchema,
   sellerListingSchema,
@@ -344,18 +343,12 @@ describe('events and listings', () => {
     expect(t.tickets.keys().some((k) => k.endsWith(assetId))).toBe(false);
   });
 
-  it(`limits new sellers to ${NEW_SELLER_ACTIVE_LISTING_LIMIT} active listings`, async () => {
+  it('lets sellers have as many active listings as they want', async () => {
     const s = await seller();
     const event = await createEvent(s.cookie);
-    for (let i = 0; i < NEW_SELLER_ACTIVE_LISTING_LIMIT; i++)
-      await publishedListing(s.cookie, event.id);
-    const l = await draft(s.cookie, event.id);
-    await upload(s.cookie, l.id, await ticketPng()).expect(201);
-    const res = await http()
-      .post(`/v1/listings/${l.id}/publish`)
-      .set('Cookie', s.cookie)
-      .expect(422);
-    expect(res.body.errorCode).toBe('active_listing_limit');
+    for (let i = 0; i < 5; i++) await publishedListing(s.cookie, event.id);
+    const mine = await http().get('/v1/me/listings').set('Cookie', s.cookie).expect(200);
+    expect(mine.body.filter((l: SellerListingDto) => l.status === 'active')).toHaveLength(5);
   });
 
   it('validates auction timing against the event', async () => {

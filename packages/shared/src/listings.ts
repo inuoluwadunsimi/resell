@@ -17,8 +17,6 @@ export const TICKET_CONTENT_TYPES = [
   'image/webp',
   'application/pdf',
 ] as const;
-/** Active listings allowed for sellers without a completed sale history. */
-export const NEW_SELLER_ACTIVE_LISTING_LIMIT = 2;
 export const AUCTION_MIN_DURATION_MINUTES = 60;
 export const AUCTION_MAX_DURATION_DAYS = 14;
 /** Auctions must close at least this long before the event starts. */
