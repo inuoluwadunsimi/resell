@@ -45,6 +45,16 @@ and the R2 API token as `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`). Every up
 for barcodes (QR, PDF417, Aztec…) and fingerprinted, so the same ticket can't be on two live
 listings — even re-saved or screenshotted.
 
+### Importing events from a link
+
+Sellers can paste an event page link (Eventbrite, an organiser's site, …); `POST /v1/events/import`
+fetches it and pre-fills name, start time, venue, city and category from schema.org `Event` data,
+falling back to Open Graph tags. Nothing is created until the seller confirms, and a link that was
+already imported points to the existing event. The fetcher only reaches public addresses (checked
+at connect time, including redirects), with an 8 s timeout and 2 MB cap. Some sites block bots or
+render everything client-side (e.g. Tix.africa answered 403 in testing); sellers then enter details
+by hand.
+
 ### How the web app talks to the API
 
 The browser only ever calls `/api/*` on the web origin; Next.js rewrites those to

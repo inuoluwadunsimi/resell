@@ -1,9 +1,13 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { CurrentUser, Public } from '@nestjs/authentication';
-import { hours, Throttle } from '@nestjs/throttler';
+import { HttpCode } from '@nestjs/common';
+import { hours, minutes, Throttle } from '@nestjs/throttler';
 import {
   createEventSchema,
   eventSearchQuerySchema,
+  importEventSchema,
+  type ImportEvent,
+  type ImportedEventDto,
   type CreateEvent,
   type EventDetailDto,
   type EventDto,
@@ -13,6 +17,7 @@ import {
 import type { UserRow } from '../db/schema/index.js';
 import { ListingsQueries } from '../listings/listings.queries.js';
 import { EventsService, toEventDto } from './events.service.js';
+import { EventImporter } from './import/event-importer.service.js';
 
 type Page = { items: EventSummaryDto[]; nextOffset: number | null };
 
@@ -21,7 +26,16 @@ export class EventsController {
   constructor(
     private readonly events: EventsService,
     private readonly listings: ListingsQueries,
+    private readonly importer: EventImporter,
   ) {}
+
+  /** Prefill event details from a ticketing/event page link. Creates nothing. */
+  @Throttle({ session: { limit: 20, ttl: minutes(10) } })
+  @Post('import')
+  @HttpCode(200)
+  import(@Body({ schema: importEventSchema }) body: ImportEvent): Promise<ImportedEventDto> {
+    return this.importer.import(body.url);
+  }
 
   /** Browse: upcoming events that have tickets for sale. */
   @Public()

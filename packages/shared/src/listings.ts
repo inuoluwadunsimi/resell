@@ -53,6 +53,11 @@ export const createEventSchema = z.object({
   city: z.string().trim().min(2, 'Enter the city').max(60),
   startsAt: isoDateTime,
   category: eventCategorySchema,
+  /** Set when the details were imported from a link (see importEventSchema). */
+  sourceUrl: z
+    .url({ protocol: /^https?$/ })
+    .max(2048)
+    .optional(),
 });
 export type CreateEvent = z.infer<typeof createEventSchema>;
 
@@ -175,3 +180,33 @@ export const eventDetailSchema = z.object({
   listings: z.array(publicListingSchema),
 });
 export type EventDetailDto = z.infer<typeof eventDetailSchema>;
+
+// ---------------------------------------------------------------------------
+// Event import from a link
+// ---------------------------------------------------------------------------
+
+export const importEventSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .max(2048)
+    .transform((v) => (/^https?:\/\//i.test(v) ? v : `https://${v}`))
+    .pipe(z.url({ protocol: /^https?$/, message: 'Paste a link to the event page' })),
+});
+export type ImportEvent = z.infer<typeof importEventSchema>;
+
+export const importedEventSchema = z.object({
+  /** Canonical link the details came from; send it back as `sourceUrl` when creating. */
+  sourceUrl: z.string(),
+  name: z.string().nullable(),
+  venue: z.string().nullable(),
+  city: z.string().nullable(),
+  startsAt: z.string().nullable(),
+  category: eventCategorySchema.nullable(),
+  imageUrl: z.string().nullable(),
+  /** An event we already have for this link (or same name and day): pick it instead. */
+  existingEvent: eventSchema.nullable(),
+  /** Fields the seller still has to fill in. */
+  missing: z.array(z.enum(['name', 'venue', 'city', 'startsAt', 'category'])),
+});
+export type ImportedEventDto = z.infer<typeof importedEventSchema>;

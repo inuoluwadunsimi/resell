@@ -18,6 +18,7 @@ import {
 import { events, listings, type EventRow } from '../db/schema/index.js';
 import type { Database } from '../db/types.js';
 import { liveListing } from '../listings/listing-conditions.js';
+import { normalizeEventUrl } from './import/event-page-parser.js';
 
 const MAX_EVENT_LEAD_DAYS = 2 * 365;
 
@@ -67,11 +68,22 @@ export class EventsService {
         errorCode: 'event_too_far',
       });
     }
+    const sourceUrl = input.sourceUrl ? normalizeEventUrl(input.sourceUrl) : null;
     const [row] = await this.db
       .insert(events)
-      .values({ ...input, startsAt, slug: slugify(input.name, startsAt), createdById: userId })
+      .values({
+        ...input,
+        sourceUrl,
+        startsAt,
+        slug: slugify(input.name, startsAt),
+        createdById: userId,
+      })
+      .onConflictDoNothing()
       .returning();
-    return toEventDto(row!);
+    if (row) return toEventDto(row);
+    // Someone already created the event for this link: reuse it instead of duplicating.
+    const [existing] = await this.db.select().from(events).where(eq(events.sourceUrl, sourceUrl!));
+    return toEventDto(existing!);
   }
 
   async getRow(id: string): Promise<EventRow | undefined> {
