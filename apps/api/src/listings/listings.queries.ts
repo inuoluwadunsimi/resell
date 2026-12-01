@@ -8,6 +8,8 @@ import type {
 } from '@resell/shared';
 import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import {
+  bidHistory,
+  bids,
   events,
   listings,
   orders,
@@ -26,6 +28,8 @@ interface ListingView {
   event: EventRow;
   sellerName: string | null;
   verified: boolean;
+  currentBid: number | null;
+  bidCount: number;
 }
 
 export function toPublicListing({
@@ -33,6 +37,8 @@ export function toPublicListing({
   event,
   sellerName,
   verified,
+  currentBid,
+  bidCount,
 }: ListingView): PublicListingDto {
   return {
     id: l.id,
@@ -50,6 +56,8 @@ export function toPublicListing({
     minIncrementKobo: l.minIncrementKobo,
     hasReserve: l.reservePriceKobo !== null,
     auctionEndsAt: l.auctionEndsAt?.toISOString() ?? null,
+    currentBidKobo: currentBid,
+    bidCount,
     publishedAt: l.publishedAt?.toISOString() ?? null,
     ticketsVerified: verified,
   };
@@ -79,6 +87,15 @@ export class ListingsQueries {
         sellerName: users.displayName,
         // Verified when every uploaded ticket file had a readable barcode.
         verified: sql<boolean>`coalesce((select bool_and(a.barcode_detected) from ${ticketAssets} a where a.listing_id = ${listings.id}), false)`,
+        currentBid: sql<
+          number | null
+        >`(select max(b.amount_kobo) from ${bids} b where b.listing_id = ${listings.id} and b.status in ('active', 'won'))`.mapWith(
+          Number,
+        ),
+        bidCount:
+          sql<number>`(select count(*) from ${bidHistory} h where h.listing_id = ${listings.id})`.mapWith(
+            Number,
+          ),
       })
       .from(listings)
       .innerJoin(events, eq(events.id, listings.eventId))

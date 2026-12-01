@@ -6,3 +6,4 @@ export * from './listings.js';
 export * from './ledger.js';
 export * from './payments.js';
 export * from './orders.js';
+export * from './auctions.js';

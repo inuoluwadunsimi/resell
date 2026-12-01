@@ -162,6 +162,9 @@ export const publicListingSchema = z.object({
   minIncrementKobo: z.number().int().nullable(),
   hasReserve: z.boolean(),
   auctionEndsAt: z.string().nullable(),
+  /** Auctions: the leading bid, if any. */
+  currentBidKobo: z.number().int().nullable(),
+  bidCount: z.number().int(),
   publishedAt: z.string().nullable(),
   /** Every ticket file had a readable barcode at upload. */
   ticketsVerified: z.boolean(),

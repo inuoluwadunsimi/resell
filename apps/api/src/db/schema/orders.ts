@@ -1,4 +1,9 @@
-import { ORDER_STATUSES, PAYMENT_METHODS, PAYOUT_REASONS, PAYOUT_STATUSES } from '@resell/shared';
+import {
+  ORDER_PAYMENT_METHODS,
+  ORDER_STATUSES,
+  PAYOUT_REASONS,
+  PAYOUT_STATUSES,
+} from '@resell/shared';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -17,7 +22,7 @@ import { listings } from './listings.js';
 import { users } from './users.js';
 
 export const orderStatus = pgEnum('order_status', ORDER_STATUSES);
-export const paymentMethod = pgEnum('payment_method', PAYMENT_METHODS);
+export const paymentMethod = pgEnum('payment_method', ORDER_PAYMENT_METHODS);
 
 /** A buyer's purchase of a whole listing. Amounts are fixed when the order is placed. */
 export const orders = pgTable(

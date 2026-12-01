@@ -7,6 +7,7 @@ import { LedgerService } from '../ledger/ledger.service.js';
 import { REDIS } from '../redis/redis.module.js';
 import { PaymentsService } from './payments.service.js';
 import { PayoutsService } from './payouts.service.js';
+import { RefundsService } from './refunds.service.js';
 
 const RELEASE = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0`;
 
@@ -18,6 +19,7 @@ export class PaymentsReconciler {
   constructor(
     private readonly payments: PaymentsService,
     private readonly payouts: PayoutsService,
+    private readonly refunds: RefundsService,
     private readonly ledger: LedgerService,
     private readonly config: AppConfig,
     @Inject(REDIS) private readonly redis: Redis,
@@ -31,6 +33,8 @@ export class PaymentsReconciler {
       if (checked) this.logger.log(`Pending payments: checked ${checked}, settled ${settled}`);
       const payouts = await this.payouts.sweep();
       if (payouts.checked) this.logger.log(`Open payouts: checked ${payouts.checked}`);
+      const refunds = await this.refunds.sweep();
+      if (refunds.checked) this.logger.log(`Open refunds: checked ${refunds.checked}`);
     });
   }
 

@@ -4,6 +4,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { ScheduleModule } from '@nestjs/schedule';
 import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AuctionsModule } from './auctions/auctions.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BankingModule } from './banking/banking.module.js';
 import { AppConfigModule } from './config/config.module.js';
@@ -68,6 +69,7 @@ import { UsersModule } from './users/users.module.js';
     ListingsModule,
     PaymentsModule,
     OrdersModule,
+    AuctionsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },

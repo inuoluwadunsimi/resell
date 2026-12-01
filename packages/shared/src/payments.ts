@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-/** What a Paystack payment is for. Bids arrive with M5. */
-export const PAYMENT_PURPOSES = ['wallet_topup', 'order'] as const;
+/** What a Paystack payment is for. */
+export const PAYMENT_PURPOSES = ['wallet_topup', 'order', 'bid'] as const;
 export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
 
 /**
@@ -40,6 +40,8 @@ export const paymentSchema = z.object({
   status: z.enum(PAYMENT_STATUSES),
   amountKobo: z.number().int(),
   orderId: z.string().nullable(),
+  /** Bid payments: the auction they raise a bid on. */
+  listingId: z.string().nullable(),
   createdAt: z.iso.datetime(),
   paidAt: z.iso.datetime().nullable(),
 });
@@ -61,6 +63,12 @@ export const LEDGER_KINDS = [
   'payout',
   'payout_settled',
   'payout_returned',
+  'bid_hold',
+  'bid_release',
+  'auction_win',
+  'refund',
+  'refund_settled',
+  'refund_returned',
 ] as const;
 export type LedgerKind = (typeof LEDGER_KINDS)[number];
 export const WALLET_ENTRY_KINDS = LEDGER_KINDS;
@@ -125,3 +133,23 @@ export const payoutSchema = z.object({
   completedAt: z.iso.datetime().nullable(),
 });
 export type PayoutDto = z.infer<typeof payoutSchema>;
+
+// ---------------------------------------------------------------------------
+// Refunds (money back to the card or account it came from)
+// ---------------------------------------------------------------------------
+
+/**
+ * pending: created, not yet accepted by Paystack.
+ * processing: Paystack is sending it back (can take days for cards).
+ * processed: the customer has it.
+ * failed: Paystack couldn't refund; the money went to the user's wallet instead.
+ * needs_review: Paystack needs more details (e.g. a transfer refund without account details).
+ */
+export const REFUND_STATUSES = [
+  'pending',
+  'processing',
+  'processed',
+  'failed',
+  'needs_review',
+] as const;
+export type RefundStatus = (typeof REFUND_STATUSES)[number];

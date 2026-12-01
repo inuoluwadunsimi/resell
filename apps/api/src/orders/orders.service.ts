@@ -35,8 +35,9 @@ import {
   constraintOf,
   type Tx,
 } from '../ledger/ledger.service.js';
-import { PaymentsService, receivedLines } from '../payments/payments.service.js';
+import { PaymentsService, receivedLines, type AfterCommit } from '../payments/payments.service.js';
 import { PayoutsService } from '../payments/payouts.service.js';
+import { RefundsService } from '../payments/refunds.service.js';
 
 const unprocessable = (errorCode: string, message: string) =>
   new UnprocessableEntityException({ message, errorCode });
@@ -61,6 +62,7 @@ export class OrdersService implements OnModuleInit {
     private readonly ledger: LedgerService,
     private readonly payments: PaymentsService,
     private readonly payouts: PayoutsService,
+    private readonly refunds: RefundsService,
     private readonly config: AppConfig,
   ) {}
 
@@ -228,9 +230,13 @@ export class OrdersService implements OnModuleInit {
   /**
    * A Paystack payment for an order succeeded. Normally that pays the order. If the order
    * was cancelled meanwhile, it's revived when the listing is still free; otherwise the
-   * money goes to the buyer's wallet. Money received is never dropped.
+   * payment is refunded to the buyer's card or account. Money received is never dropped.
    */
-  private async onPaymentSucceeded(tx: Tx, payment: PaymentRow, feeKobo: number): Promise<void> {
+  private async onPaymentSucceeded(
+    tx: Tx,
+    payment: PaymentRow,
+    feeKobo: number,
+  ): Promise<void | AfterCommit> {
     const [order] = await tx
       .select()
       .from(orders)
@@ -265,14 +271,17 @@ export class OrdersService implements OnModuleInit {
     }
 
     this.logger.warn(
-      `Payment ${payment.reference} arrived for ${order.status} order ${order.id}; credited to the buyer's wallet`,
+      `Payment ${payment.reference} arrived for ${order.status} order ${order.id}; refunding it`,
     );
+    const reason = `${event.name} was no longer available when your payment arrived`;
     await this.ledger.post(tx, {
-      kind: 'order_refund',
+      kind: 'refund',
       idempotencyKey: `payment:${payment.reference}`,
-      description: `Refund: ${event.name} was no longer available when your payment arrived`,
-      lines: receivedLines(payment, feeKobo, { wallet: payment.userId }),
+      description: `Refund: ${reason}`,
+      lines: receivedLines(payment, feeKobo, { system: 'refunds_in_transit' }),
     });
+    const refund = await this.refunds.create(tx, { payment, reason });
+    return () => this.refunds.dispatch(refund.id);
   }
 
   /**

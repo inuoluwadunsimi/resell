@@ -35,6 +35,7 @@ export function toPaymentDto(p: PaymentRow): PaymentDto {
     status: p.status,
     amountKobo: p.amountKobo,
     orderId: p.orderId,
+    listingId: p.listingId,
     createdAt: p.createdAt.toISOString(),
     paidAt: p.paidAt?.toISOString() ?? null,
   };
@@ -74,7 +75,13 @@ export class PaymentsService {
   /** A pending payment row, created in the caller's transaction (e.g. with its order). */
   async createPayment(
     tx: Executor,
-    input: { userId: string; purpose: PaymentPurpose; amountKobo: number; orderId?: string },
+    input: {
+      userId: string;
+      purpose: PaymentPurpose;
+      amountKobo: number;
+      orderId?: string;
+      listingId?: string;
+    },
   ): Promise<PaymentRow> {
     const [row] = await tx
       .insert(payments)
@@ -94,7 +101,12 @@ export class PaymentsService {
         amountKobo: payment.amountKobo,
         reference: payment.reference,
         callbackUrl: new URL('/payments/callback', this.config.get('APP_URL')).toString(),
-        metadata: { purpose: payment.purpose, userId: user.id, orderId: payment.orderId },
+        metadata: {
+          purpose: payment.purpose,
+          userId: user.id,
+          orderId: payment.orderId,
+          listingId: payment.listingId,
+        },
       });
       await this.db.update(payments).set({ authorizationUrl }).where(eq(payments.id, payment.id));
       return { reference: payment.reference, authorizationUrl };
@@ -133,7 +145,8 @@ export class PaymentsService {
    * posted to the ledger in the same database transaction as the status change.
    */
   async apply(reference: string, trx: PaystackTransaction | null): Promise<PaymentRow | null> {
-    return this.db.transaction(async (tx) => {
+    let afterCommit: AfterCommit | undefined;
+    const result = await this.db.transaction(async (tx) => {
       const [payment] = await tx
         .select()
         .from(payments)
@@ -182,7 +195,7 @@ export class PaymentsService {
         } else {
           const handler = this.handlers.get(updated!.purpose);
           if (!handler) throw new Error(`No payment handler for ${updated!.purpose}`);
-          await handler.onPaymentSucceeded(tx, updated!, feeKobo);
+          afterCommit = (await handler.onPaymentSucceeded(tx, updated!, feeKobo)) ?? undefined;
         }
         return updated!;
       }
@@ -209,6 +222,15 @@ export class PaymentsService {
       // abandoned / ongoing / pending / processing / queued: nothing final yet.
       return payment;
     });
+    if (afterCommit) {
+      await afterCommit().catch((error: unknown) =>
+        this.logger.error(
+          `After payment ${reference}`,
+          error instanceof Error ? error.stack : error,
+        ),
+      );
+    }
+    return result;
   }
 
   /**
@@ -329,12 +351,15 @@ export function receivedLines(
   ];
 }
 
+/** Work to do once the payment's transaction has committed (e.g. sending a refund). */
+export type AfterCommit = () => Promise<void>;
+
 export interface PaymentHandler {
   /**
    * Runs inside the transaction that marks the payment succeeded. Must post the money to the
-   * ledger (idempotency key `payment:<reference>`).
+   * ledger (idempotency key `payment:<reference>`). May return work to run after commit.
    */
-  onPaymentSucceeded(tx: Tx, payment: PaymentRow, feeKobo: number): Promise<void>;
+  onPaymentSucceeded(tx: Tx, payment: PaymentRow, feeKobo: number): Promise<void | AfterCommit>;
 }
 
 export function validSignature(rawBody: Buffer, signature: string, secret: string): boolean {

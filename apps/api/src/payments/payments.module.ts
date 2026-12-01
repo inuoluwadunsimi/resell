@@ -6,6 +6,7 @@ import { PaymentsReconciler } from './payments.reconciler.js';
 import { PaymentsService } from './payments.service.js';
 import { PaystackWebhookService } from './paystack-webhook.service.js';
 import { PayoutsService } from './payouts.service.js';
+import { RefundsService } from './refunds.service.js';
 
 @Module({
   imports: [PaystackModule],
@@ -14,9 +15,10 @@ import { PayoutsService } from './payouts.service.js';
     LedgerService,
     PaymentsService,
     PayoutsService,
+    RefundsService,
     PaystackWebhookService,
     PaymentsReconciler,
   ],
-  exports: [LedgerService, PaymentsService, PayoutsService],
+  exports: [LedgerService, PaymentsService, PayoutsService, RefundsService],
 })
 export class PaymentsModule {}

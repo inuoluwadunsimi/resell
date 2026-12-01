@@ -50,7 +50,7 @@ export class ListingsController {
     const view = await this.queries.view(id);
     if (!view) throw new NotFoundException('Listing not found');
     if (user?.id === view.listing.sellerId) return (await this.queries.sellerView(id))!;
-    if (!['active', 'reserved', 'sold'].includes(view.listing.status))
+    if (!['active', 'reserved', 'sold', 'expired'].includes(view.listing.status))
       throw new NotFoundException('Listing not found');
     return toPublicListing(view);
   }

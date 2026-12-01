@@ -44,6 +44,17 @@ export interface PaystackTransfer {
   reason?: string | null;
 }
 
+/** A refund as Paystack reports it (amounts in kobo). */
+export interface PaystackRefund {
+  id: number;
+  /** Ours, when we set one at creation. */
+  reference?: string | null;
+  /** pending | processing | processed | failed | needs-attention */
+  status: string;
+  amount: number;
+  currency?: string;
+}
+
 /** Thin typed client for the Paystack endpoints we use. Errors surface as UpstreamError. */
 @Injectable()
 export class PaystackClient {
@@ -187,6 +198,36 @@ export class PaystackClient {
       }
       throw error;
     }
+  }
+
+  /**
+   * Refunds a transaction in full. `reference` is ours and makes the call idempotent: Paystack
+   * answers 409 if a refund with it already exists.
+   */
+  async createRefund(input: { transaction: number | string; reference: string }): Promise<{
+    refund: PaystackRefund | null;
+    duplicate: boolean;
+  }> {
+    try {
+      const res = await this.request<PaystackRefund>('/refund', {
+        method: 'POST',
+        body: JSON.stringify({ transaction: input.transaction, reference: input.reference }),
+      });
+      return { refund: res.data, duplicate: false };
+    } catch (error) {
+      if (error instanceof UpstreamError && error.status === 409) {
+        return { refund: null, duplicate: true };
+      }
+      throw error;
+    }
+  }
+
+  /** The refund we created with this reference, or null if Paystack has none. */
+  async findRefund(reference: string): Promise<PaystackRefund | null> {
+    const res = await this.request<PaystackRefund[]>(
+      `/refund?${new URLSearchParams({ reference })}`,
+    );
+    return res.data.find((r) => r.reference === reference) ?? null;
   }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<PaystackEnvelope<T>> {

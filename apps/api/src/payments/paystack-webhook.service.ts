@@ -7,6 +7,7 @@ import { webhookEvents } from '../db/schema/index.js';
 import type { Database } from '../db/types.js';
 import { PaymentsService, REFERENCE_PREFIX, validSignature } from './payments.service.js';
 import { PAYOUT_REFERENCE_PREFIX, PayoutsService } from './payouts.service.js';
+import { RefundsService } from './refunds.service.js';
 
 /**
  * Paystack webhooks. The signature is an HMAC-SHA512 of the raw body with our secret key.
@@ -22,6 +23,7 @@ export class PaystackWebhookService {
     private readonly config: AppConfig,
     private readonly payments: PaymentsService,
     private readonly payouts: PayoutsService,
+    private readonly refunds: RefundsService,
   ) {}
 
   async handle(rawBody: Buffer | undefined, signature: string | undefined): Promise<void> {
@@ -31,11 +33,20 @@ export class PaystackWebhookService {
     }
     const body = JSON.parse(rawBody.toString('utf8')) as {
       event?: string;
-      data?: { id?: number | string; reference?: string; status?: string };
+      data?: {
+        id?: number | string;
+        reference?: string;
+        status?: string;
+        /** Refund events name the refunded charge instead. */
+        transaction_reference?: string;
+      };
     };
     const event = String(body.event ?? 'unknown');
     // A transfer can go success -> reversed, so its status is part of its identity.
-    const identity = [body.data?.id ?? body.data?.reference, body.data?.status]
+    const identity = [
+      body.data?.id ?? body.data?.reference ?? body.data?.transaction_reference,
+      body.data?.status,
+    ]
       .filter((p) => p !== undefined)
       .join(':');
     const dedupeKey = `paystack:${event}:${identity || createHash('sha256').update(rawBody).digest('hex')}`;
@@ -60,6 +71,16 @@ export class PaystackWebhookService {
       } else if (event.startsWith('transfer.') && reference?.startsWith(PAYOUT_REFERENCE_PREFIX)) {
         const applied = await this.payouts.refresh(reference);
         if (!applied) this.logger.error(`Paystack transfer for unknown reference ${reference}`);
+      } else if (
+        event.startsWith('refund.') &&
+        body.data?.transaction_reference?.startsWith(REFERENCE_PREFIX)
+      ) {
+        const applied = await this.refunds.refreshForPayment(body.data.transaction_reference);
+        if (!applied) {
+          this.logger.error(
+            `Paystack refund for ${body.data.transaction_reference}, which we never refunded`,
+          );
+        }
       }
       await this.db
         .update(webhookEvents)

@@ -17,6 +17,8 @@ import type { Database } from '../db/types.js';
  * - platform_fees: our cut (revenue).
  * - escrow: buyers' money held until after the event (liability).
  * - payouts_in_transit: sent to Paystack Transfers, not yet confirmed (liability).
+ * - bid_holds: bidders' money held while an auction runs (liability).
+ * - refunds_in_transit: sent back through Paystack Refunds, not yet confirmed (liability).
  */
 export const SYSTEM_ACCOUNTS = {
   paystack_balance: 'debit',
@@ -24,6 +26,8 @@ export const SYSTEM_ACCOUNTS = {
   platform_fees: 'credit',
   escrow: 'credit',
   payouts_in_transit: 'credit',
+  bid_holds: 'credit',
+  refunds_in_transit: 'credit',
 } as const;
 export type SystemAccount = keyof typeof SYSTEM_ACCOUNTS;
 

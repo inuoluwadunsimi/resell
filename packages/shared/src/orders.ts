@@ -12,6 +12,9 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const PAYMENT_METHODS = ['wallet', 'paystack'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+/** How an order was paid: bought outright, or won at auction with money held from bids. */
+export const ORDER_PAYMENT_METHODS = [...PAYMENT_METHODS, 'auction'] as const;
+export type OrderPaymentMethod = (typeof ORDER_PAYMENT_METHODS)[number];
 
 export const ORDER_PAYMENT_WINDOW_MINUTES = 20;
 /** Sellers are paid this long after the event starts, if nobody has disputed the sale. */
@@ -41,7 +44,7 @@ export const orderSchema = z.object({
   /** Seller view only. */
   sellerFeeKobo: z.number().int().nullable(),
   sellerPayoutKobo: z.number().int().nullable(),
-  paymentMethod: z.enum(PAYMENT_METHODS),
+  paymentMethod: z.enum(ORDER_PAYMENT_METHODS),
   /** Paystack reference while awaiting payment. */
   paymentReference: z.string().nullable(),
   /** Where to finish paying, while awaiting payment. */

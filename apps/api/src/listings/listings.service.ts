@@ -17,9 +17,10 @@ import {
   TICKET_CONTENT_TYPES,
   type ListingInput,
 } from '@resell/shared';
-import { and, count, eq, inArray, isNull, max, ne, or, sql } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, isNull, max, ne, or, sql } from 'drizzle-orm';
 import {
   bankAccounts,
+  bids,
   listings,
   ticketAssets,
   ticketFingerprints,
@@ -298,25 +299,34 @@ export class ListingsService {
   }
 
   async cancel(sellerId: string, id: string): Promise<void> {
-    // Reserved and sold listings have a buyer, so only drafts and unsold active listings qualify.
-    // TODO(M5): refuse once an auction has a bid.
-    const [row] = await this.db
-      .update(listings)
-      .set({ status: 'cancelled', cancelledAt: new Date() })
-      .where(
-        and(
-          eq(listings.id, id),
-          eq(listings.sellerId, sellerId),
-          or(eq(listings.status, 'draft'), eq(listings.status, 'active')),
-        ),
-      )
-      .returning({ id: listings.id });
-    if (!row) {
-      const owned = await this.findOwned(sellerId, id);
-      throw owned
-        ? unprocessable('listing_not_cancellable', `A ${owned.status} listing can't be cancelled`)
-        : new NotFoundException('Listing not found');
-    }
+    await this.db.transaction(async (tx) => {
+      // Locks the listing, so a bid can't land between the check and the cancel.
+      const [listing] = await tx.select().from(listings).where(eq(listings.id, id)).for('update');
+      if (!listing || listing.sellerId !== sellerId)
+        throw new NotFoundException('Listing not found');
+      // Reserved and sold listings have a buyer, so only drafts and unsold active listings qualify.
+      if (listing.status !== 'draft' && listing.status !== 'active') {
+        throw unprocessable(
+          'listing_not_cancellable',
+          `A ${listing.status} listing can't be cancelled`,
+        );
+      }
+      const [bid] = await tx
+        .select({ id: bids.id })
+        .from(bids)
+        .where(and(eq(bids.listingId, id), eq(bids.status, 'active'), gt(bids.heldKobo, 0)))
+        .limit(1);
+      if (bid) {
+        throw unprocessable(
+          'listing_has_bids',
+          'This auction has bids, so it can’t be cancelled. It ends at the time you set.',
+        );
+      }
+      await tx
+        .update(listings)
+        .set({ status: 'cancelled', cancelledAt: new Date() })
+        .where(eq(listings.id, id));
+    });
   }
 
   // -------------------------------------------------------------------------

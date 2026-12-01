@@ -10,5 +10,6 @@ import { ListingsService } from './listings.service.js';
 @Module({
   controllers: [EventsController, ListingsController, MyListingsController],
   providers: [EventsService, EventImporter, ListingsService, ListingsQueries, BarcodeScanner],
+  exports: [ListingsQueries],
 })
 export class ListingsModule {}

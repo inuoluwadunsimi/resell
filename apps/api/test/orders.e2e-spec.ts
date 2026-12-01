@@ -10,78 +10,19 @@ import {
 import { eq, sql } from 'drizzle-orm';
 import QRCode from 'qrcode';
 import request from 'supertest';
-import { UpstreamError } from '../src/common/http.js';
-import { orders, payments, payouts } from '../src/db/schema/index.js';
+import { orders, payments, payouts, refunds } from '../src/db/schema/index.js';
 import type { Database } from '../src/db/types.js';
 import { LedgerService } from '../src/ledger/ledger.service.js';
 import { OrdersService } from '../src/orders/orders.service.js';
-import type { PaystackTransaction, PaystackTransfer } from '../src/paystack/paystack.client.js';
 import { PaystackClient } from '../src/paystack/paystack.client.js';
 import { PayoutsService } from '../src/payments/payouts.service.js';
 import { createTestApp, signInNewUser, type TestApp } from './app.js';
+import { FakePaystack } from './fake-paystack.js';
 
 const SECRET = 'sk_test_e2e_not_a_real_key';
 const PRICE = 2_500_000; // ₦25,000
 const TOTAL = 2_575_000; // + 3% buyer fee
 const PAYOUT = 2_375_000; // - 5% seller fee
-
-type TransferMode = 'success' | 'pending' | 'failed' | 'otp' | 'down';
-
-class FakePaystack {
-  transactions = new Map<string, PaystackTransaction>();
-  transfers = new Map<string, PaystackTransfer>();
-  initDown = false;
-  transferMode: TransferMode = 'success';
-
-  async initializeTransaction(input: { amountKobo: number; reference: string }) {
-    if (this.initDown) throw new UpstreamError('paystack', 503, null);
-    this.transactions.set(input.reference, {
-      id: this.transactions.size + 1,
-      status: 'ongoing',
-      reference: input.reference,
-      amount: input.amountKobo,
-      currency: 'NGN',
-      fees: null,
-      channel: null,
-      paid_at: null,
-      gateway_response: null,
-    });
-    return { authorizationUrl: `https://checkout.paystack.com/${input.reference}` };
-  }
-
-  async verifyTransaction(reference: string) {
-    return this.transactions.get(reference) ?? null;
-  }
-
-  async listSuccessfulTransactions() {
-    return [];
-  }
-
-  pay(reference: string) {
-    const trx = this.transactions.get(reference)!;
-    Object.assign(trx, { status: 'success', fees: 20_000, paid_at: new Date().toISOString() });
-    return trx;
-  }
-
-  async initiateTransfer(input: { amountKobo: number; reference: string }) {
-    if (this.transferMode === 'down') throw new UpstreamError('paystack', 0, 'timeout');
-    const status = this.transferMode;
-    const transfer: PaystackTransfer = {
-      reference: input.reference,
-      amount: input.amountKobo,
-      status,
-      transfer_code: `TRF_${this.transfers.size + 1}`,
-      fee_charged: status === 'success' ? 2_500 : null,
-    };
-    this.transfers.set(input.reference, transfer);
-    return { ...transfer };
-  }
-
-  async verifyTransfer(reference: string) {
-    const t = this.transfers.get(reference);
-    return t ? { ...t } : null;
-  }
-}
 
 describe('orders, escrow and payouts', () => {
   let t: TestApp;
@@ -101,8 +42,7 @@ describe('orders, escrow and payouts', () => {
   });
 
   afterEach(() => {
-    paystack.transferMode = 'success';
-    paystack.initDown = false;
+    paystack.reset();
   });
 
   let seq = 0;
@@ -381,7 +321,7 @@ describe('orders, escrow and payouts', () => {
       expect(await listingStatus(id)).toBe('sold');
     });
 
-    it('credits a late payment to the wallet when someone else bought the listing meanwhile', async () => {
+    it('refunds a late payment to its source when someone else bought the listing meanwhile', async () => {
       const s = await seller();
       const { id } = await listing(s.cookie);
       const slow = await signInNewUser(t);
@@ -398,9 +338,16 @@ describe('orders, escrow and payouts', () => {
 
       await webhook({ event: 'charge.success', data: paystack.pay(res.body.checkout.reference) });
       expect((await order(slow.cookie, res.body.order.id)).status).toBe('cancelled');
-      const w = await wallet(slow.cookie);
-      expect(w.balanceKobo).toBe(TOTAL);
-      expect(w.entries[0]).toMatchObject({ kind: 'order_refund', amountKobo: TOTAL });
+      // Back to the card, not the wallet.
+      expect((await wallet(slow.cookie)).balanceKobo).toBe(0);
+      const refund = paystack.refundFor(res.body.checkout.reference);
+      expect(refund).toMatchObject({ amount: TOTAL, status: 'processed' });
+      const [row] = await db
+        .select()
+        .from(refunds)
+        .where(eq(refunds.reference, refund!.reference!));
+      expect(row?.status).toBe('processed');
+      expect(await ledger.verifyIntegrity()).toEqual([]);
     });
   });
 

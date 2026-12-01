@@ -4,7 +4,7 @@ import { events, listings } from '../db/schema/index.js';
 /**
  * Listings buyers can act on: active, and (for auctions) not past their end time.
  * Event start is checked where events are joined (see `upcomingEvent`).
- * A scheduled job (M5) will move ended listings to `expired`; until then this keeps them out.
+ * The auctions job closes ended auctions within a minute; this hides them in the meantime.
  */
 export const liveListing = () =>
   and(
