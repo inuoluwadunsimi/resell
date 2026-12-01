@@ -11,8 +11,8 @@ import {
   type ResolveBankAccount,
   type ResolvedBankAccount,
 } from '@resell/shared';
-import { and, count, desc, eq, isNull, ne } from 'drizzle-orm';
-import { bankAccounts, users, type BankAccountRow } from '../db/schema/index.js';
+import { and, count, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { bankAccounts, payouts, users, type BankAccountRow } from '../db/schema/index.js';
 import type { Database } from '../db/types.js';
 import { PaystackClient } from '../paystack/paystack.client.js';
 import { BanksService } from './banks.service.js';
@@ -131,7 +131,19 @@ export class BankAccountsService {
         .from(bankAccounts)
         .where(and(active(userId), eq(bankAccounts.id, id)));
       if (!target) throw new NotFoundException('Bank account not found');
-      // TODO(M4): refuse while a payout to this account is pending.
+      const [inFlight] = await tx
+        .select({ id: payouts.id })
+        .from(payouts)
+        .where(
+          and(eq(payouts.bankAccountId, id), inArray(payouts.status, ['pending', 'processing'])),
+        )
+        .limit(1);
+      if (inFlight) {
+        throw new UnprocessableEntityException({
+          message: 'A payout to this account is on its way. Remove it once it arrives.',
+          errorCode: 'bank_account_payout_in_flight',
+        });
+      }
       await tx
         .update(bankAccounts)
         .set({ deletedAt: new Date(), isDefault: false })

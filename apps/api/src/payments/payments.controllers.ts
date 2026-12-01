@@ -6,23 +6,49 @@ import {
   topUpSchema,
   type CheckoutDto,
   type PaymentDto,
+  type PayoutDto,
   type TopUp,
   type WalletDto,
+  type Withdraw,
+  withdrawSchema,
 } from '@resell/shared';
 import type { UserRow } from '../db/schema/index.js';
 import { LedgerService } from '../ledger/ledger.service.js';
 import { PaymentsService } from './payments.service.js';
+import { PaystackWebhookService } from './paystack-webhook.service.js';
+import { PayoutsService } from './payouts.service.js';
 
 @Controller('wallet')
 export class WalletController {
   constructor(
     private readonly ledger: LedgerService,
     private readonly payments: PaymentsService,
+    private readonly payouts: PayoutsService,
   ) {}
 
   @Get()
-  get(@CurrentUser() user: UserRow): Promise<WalletDto> {
-    return this.ledger.wallet(user.id);
+  async get(@CurrentUser() user: UserRow): Promise<WalletDto> {
+    const wallet = await this.ledger.wallet(user.id);
+    const withdrawableKobo = await this.payouts.withdrawable(
+      user.id,
+      undefined,
+      wallet.balanceKobo,
+    );
+    return { ...wallet, withdrawableKobo };
+  }
+
+  @Get('payouts')
+  payoutHistory(@CurrentUser() user: UserRow): Promise<PayoutDto[]> {
+    return this.payouts.listForUser(user.id);
+  }
+
+  @Throttle({ session: { limit: 5, ttl: minutes(10) } })
+  @Post('withdrawals')
+  withdraw(
+    @CurrentUser() user: UserRow,
+    @Body({ schema: withdrawSchema }) body: Withdraw,
+  ): Promise<PayoutDto> {
+    return this.payouts.withdraw(user.id, body);
   }
 
   @Throttle({ session: { limit: 10, ttl: minutes(10) } })
@@ -37,7 +63,10 @@ export class WalletController {
 
 @Controller('payments')
 export class PaymentsController {
-  constructor(private readonly payments: PaymentsService) {}
+  constructor(
+    private readonly payments: PaymentsService,
+    private readonly webhooks: PaystackWebhookService,
+  ) {}
 
   /** Polled by the page Paystack returns the customer to. */
   @Throttle({ session: { limit: 60, ttl: minutes(1) } })
@@ -58,7 +87,7 @@ export class PaymentsController {
     @Req() req: { rawBody?: Buffer },
     @Headers('x-paystack-signature') signature: string | undefined,
   ): Promise<{ received: true }> {
-    await this.payments.handlePaystackWebhook(req.rawBody, signature);
+    await this.webhooks.handle(req.rawBody, signature);
     return { received: true };
   }
 }

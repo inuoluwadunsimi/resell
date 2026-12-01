@@ -1,19 +1,19 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import {
-  BadGatewayException,
-  Injectable,
-  Logger,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadGatewayException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import type { CheckoutDto, PaymentDto } from '@resell/shared';
+import type { CheckoutDto, PaymentDto, PaymentPurpose } from '@resell/shared';
 import { and, asc, eq, inArray, lt } from 'drizzle-orm';
 import { UpstreamError } from '../common/http.js';
 import { AppConfig } from '../config/config.service.js';
-import { payments, webhookEvents, type PaymentRow, type UserRow } from '../db/schema/index.js';
+import { payments, type PaymentRow, type UserRow } from '../db/schema/index.js';
 import type { Database } from '../db/types.js';
-import { LedgerService, type Posting } from '../ledger/ledger.service.js';
+import {
+  LedgerService,
+  type AccountRef,
+  type Executor,
+  type Posting,
+  type Tx,
+} from '../ledger/ledger.service.js';
 import { PaystackClient, type PaystackTransaction } from '../paystack/paystack.client.js';
 
 const REFERENCE_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -34,6 +34,7 @@ export function toPaymentDto(p: PaymentRow): PaymentDto {
     purpose: p.purpose,
     status: p.status,
     amountKobo: p.amountKobo,
+    orderId: p.orderId,
     createdAt: p.createdAt.toISOString(),
     paidAt: p.paidAt?.toISOString() ?? null,
   };
@@ -54,29 +55,54 @@ export class PaymentsService {
     private readonly config: AppConfig,
   ) {}
 
+  private readonly handlers = new Map<PaymentPurpose, PaymentHandler>();
+
+  /** Lets another module (orders, bids) decide what a successful payment of its purpose does. */
+  registerHandler(purpose: PaymentPurpose, handler: PaymentHandler): void {
+    this.handlers.set(purpose, handler);
+  }
+
   async startWalletTopUp(user: UserRow, amountKobo: number): Promise<CheckoutDto> {
-    const reference = newPaymentReference();
-    await this.db
+    const payment = await this.createPayment(this.db, {
+      userId: user.id,
+      purpose: 'wallet_topup',
+      amountKobo,
+    });
+    return this.startCheckout(user, payment);
+  }
+
+  /** A pending payment row, created in the caller's transaction (e.g. with its order). */
+  async createPayment(
+    tx: Executor,
+    input: { userId: string; purpose: PaymentPurpose; amountKobo: number; orderId?: string },
+  ): Promise<PaymentRow> {
+    const [row] = await tx
       .insert(payments)
-      .values({ reference, userId: user.id, purpose: 'wallet_topup', amountKobo });
+      .values({ ...input, reference: newPaymentReference() })
+      .returning();
+    return row!;
+  }
+
+  /**
+   * Opens Paystack checkout for a pending payment. If Paystack can't be reached, the payment
+   * is marked failed and a 502 is thrown.
+   */
+  async startCheckout(user: UserRow, payment: PaymentRow): Promise<CheckoutDto> {
     try {
       const { authorizationUrl } = await this.paystack.initializeTransaction({
         email: this.customerEmail(user),
-        amountKobo,
-        reference,
-        callbackUrl: new URL('/wallet/callback', this.config.get('APP_URL')).toString(),
-        metadata: { purpose: 'wallet_topup', userId: user.id },
+        amountKobo: payment.amountKobo,
+        reference: payment.reference,
+        callbackUrl: new URL('/payments/callback', this.config.get('APP_URL')).toString(),
+        metadata: { purpose: payment.purpose, userId: user.id, orderId: payment.orderId },
       });
-      await this.db
-        .update(payments)
-        .set({ authorizationUrl })
-        .where(eq(payments.reference, reference));
-      return { reference, authorizationUrl };
+      await this.db.update(payments).set({ authorizationUrl }).where(eq(payments.id, payment.id));
+      return { reference: payment.reference, authorizationUrl };
     } catch (error) {
       await this.db
         .update(payments)
         .set({ status: 'failed', gatewayResponse: 'Checkout could not be started' })
-        .where(eq(payments.reference, reference));
+        .where(and(eq(payments.id, payment.id), eq(payments.status, 'pending')));
       throw paymentsUnavailable(error);
     }
   }
@@ -151,7 +177,13 @@ export class PaymentsService {
           })
           .where(eq(payments.id, payment.id))
           .returning();
-        await this.ledger.post(tx, postingFor(updated!, feeKobo));
+        if (updated!.purpose === 'wallet_topup') {
+          await this.ledger.post(tx, topUpPosting(updated!, feeKobo));
+        } else {
+          const handler = this.handlers.get(updated!.purpose);
+          if (!handler) throw new Error(`No payment handler for ${updated!.purpose}`);
+          await handler.onPaymentSucceeded(tx, updated!, feeKobo);
+        }
         return updated!;
       }
 
@@ -177,56 +209,6 @@ export class PaymentsService {
       // abandoned / ongoing / pending / processing / queued: nothing final yet.
       return payment;
     });
-  }
-
-  /**
-   * Paystack webhook. The signature is an HMAC-SHA512 of the raw body with our secret key.
-   * Deliveries are recorded and deduplicated; the payload is only a hint, and the
-   * transaction is re-verified with Paystack before anything is credited.
-   */
-  async handlePaystackWebhook(rawBody: Buffer | undefined, signature: string | undefined) {
-    const secret = this.config.get('PAYSTACK_SECRET_KEY');
-    if (!secret || !rawBody || !signature || !validSignature(rawBody, signature, secret)) {
-      throw new UnauthorizedException('Invalid signature');
-    }
-    const body = JSON.parse(rawBody.toString('utf8')) as {
-      event?: string;
-      data?: { id?: number | string; reference?: string };
-    };
-    const event = String(body.event ?? 'unknown');
-    const identity = body.data?.id ?? body.data?.reference;
-    const dedupeKey = `paystack:${event}:${identity ?? createHmac('sha256', 'dedupe').update(rawBody).digest('hex')}`;
-
-    const [inserted] = await this.db
-      .insert(webhookEvents)
-      .values({ provider: 'paystack', dedupeKey, event, payload: body })
-      .onConflictDoNothing({ target: webhookEvents.dedupeKey })
-      .returning();
-    const record =
-      inserted ??
-      (
-        await this.db.select().from(webhookEvents).where(eq(webhookEvents.dedupeKey, dedupeKey))
-      )[0]!;
-    if (record.processedAt) return;
-
-    try {
-      const reference = body.data?.reference;
-      if (event === 'charge.success' && reference?.startsWith(REFERENCE_PREFIX)) {
-        const applied = await this.refresh(reference);
-        if (!applied) this.logger.error(`Paystack charge for unknown reference ${reference}`);
-      }
-      await this.db
-        .update(webhookEvents)
-        .set({ processedAt: new Date(), error: null })
-        .where(eq(webhookEvents.id, record.id));
-    } catch (error) {
-      await this.db
-        .update(webhookEvents)
-        .set({ error: String(error).slice(0, 1000) })
-        .where(eq(webhookEvents.id, record.id));
-      // A non-2xx makes Paystack retry the delivery.
-      throw error;
-    }
   }
 
   /**
@@ -322,20 +304,37 @@ export class PaymentsService {
   }
 }
 
-function postingFor(payment: PaymentRow, feeKobo: number): Posting {
-  switch (payment.purpose) {
-    case 'wallet_topup':
-      return {
-        kind: 'wallet_topup',
-        idempotencyKey: `payment:${payment.reference}`,
-        description: 'Wallet top-up',
-        lines: [
-          { account: { system: 'paystack_balance' }, amountKobo: payment.amountKobo - feeKobo },
-          { account: { system: 'paystack_fees' }, amountKobo: feeKobo },
-          { account: { wallet: payment.userId }, amountKobo: -payment.amountKobo },
-        ],
-      };
-  }
+function topUpPosting(payment: PaymentRow, feeKobo: number): Posting {
+  return {
+    kind: 'wallet_topup',
+    idempotencyKey: `payment:${payment.reference}`,
+    description: 'Wallet top-up',
+    lines: receivedLines(payment, feeKobo, { wallet: payment.userId }),
+  };
+}
+
+/**
+ * Money received through Paystack: our Paystack balance grows by the amount less Paystack's
+ * fee, the fee is our expense, and `to` is credited the full amount.
+ */
+export function receivedLines(
+  payment: PaymentRow,
+  feeKobo: number,
+  to: AccountRef,
+): Posting['lines'] {
+  return [
+    { account: { system: 'paystack_balance' }, amountKobo: payment.amountKobo - feeKobo },
+    { account: { system: 'paystack_fees' }, amountKobo: feeKobo },
+    { account: to, amountKobo: -payment.amountKobo },
+  ];
+}
+
+export interface PaymentHandler {
+  /**
+   * Runs inside the transaction that marks the payment succeeded. Must post the money to the
+   * ledger (idempotency key `payment:<reference>`).
+   */
+  onPaymentSucceeded(tx: Tx, payment: PaymentRow, feeKobo: number): Promise<void>;
 }
 
 export function validSignature(rawBody: Buffer, signature: string, secret: string): boolean {

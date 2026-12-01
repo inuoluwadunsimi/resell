@@ -2,6 +2,7 @@ import { PAYMENT_PURPOSES, PAYMENT_STATUSES } from '@resell/shared';
 import { bigint, check, index, jsonb, pgEnum, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { kobo, timestamptz } from './columns.js';
+import { orders } from './orders.js';
 import { users } from './users.js';
 
 export const paymentPurpose = pgEnum('payment_purpose', PAYMENT_PURPOSES);
@@ -18,6 +19,7 @@ export const payments = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
     purpose: paymentPurpose().notNull(),
+    orderId: uuid().references(() => orders.id, { onDelete: 'restrict' }),
     status: paymentStatus().notNull().default('pending'),
     amountKobo: kobo().notNull(),
     currency: text().notNull().default('NGN'),
@@ -37,6 +39,7 @@ export const payments = pgTable(
   },
   (t) => [
     index('payments_user_idx').on(t.userId, t.createdAt),
+    index('payments_order_idx').on(t.orderId),
     index('payments_pending_idx')
       .on(t.createdAt)
       .where(sql`${t.status} = 'pending'`),

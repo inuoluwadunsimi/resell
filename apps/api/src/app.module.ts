@@ -11,6 +11,7 @@ import { AppConfig } from './config/config.service.js';
 import { DatabaseModule } from './db/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ListingsModule } from './listings/listings.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { AppStorageModule } from './storage/storage.module.js';
 import { RedisModule } from './redis/redis.module.js';
@@ -66,6 +67,7 @@ import { UsersModule } from './users/users.module.js';
     BankingModule,
     ListingsModule,
     PaymentsModule,
+    OrdersModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },

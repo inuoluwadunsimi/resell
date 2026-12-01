@@ -1,10 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import type { PublicListingDto, SellerListingDto, TicketAssetDto } from '@resell/shared';
+import type {
+  ListingSaleDto,
+  PublicListingDto,
+  SellerListingDto,
+  TicketAssetDto,
+} from '@resell/shared';
 import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import {
   events,
   listings,
+  orders,
   ticketAssets,
   users,
   type EventRow,
@@ -105,7 +111,34 @@ export class ListingsQueries {
       .from(ticketAssets)
       .where(eq(ticketAssets.listingId, id))
       .orderBy(asc(ticketAssets.position));
-    return this.toSeller(view, assets);
+    const sales = await this.sales([id]);
+    return this.toSeller(view, assets, sales.get(id) ?? null);
+  }
+
+  /** Live orders (awaiting payment, paid, completed) by listing. */
+  private async sales(listingIds: string[]): Promise<Map<string, ListingSaleDto>> {
+    const rows = await this.db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          inArray(orders.listingId, listingIds),
+          inArray(orders.status, ['awaiting_payment', 'paid', 'completed']),
+        ),
+      );
+    return new Map(
+      rows.map((o) => [
+        o.listingId,
+        {
+          orderId: o.id,
+          status: o.status,
+          sellerPayoutKobo: o.sellerPayoutKobo,
+          paidAt: o.paidAt?.toISOString() ?? null,
+          releaseAt: o.releaseAt?.toISOString() ?? null,
+          completedAt: o.completedAt?.toISOString() ?? null,
+        },
+      ]),
+    );
   }
 
   async forSeller(sellerId: string): Promise<SellerListingDto[]> {
@@ -121,19 +154,26 @@ export class ListingsQueries {
         ),
       )
       .orderBy(asc(ticketAssets.position));
+    const sales = await this.sales(rows.map((r) => r.listing.id));
     return rows.map((r) =>
       this.toSeller(
         r,
         assets.filter((a) => a.listingId === r.listing.id),
+        sales.get(r.listing.id) ?? null,
       ),
     );
   }
 
-  private toSeller(view: ListingView, assets: TicketAssetRow[]): SellerListingDto {
+  private toSeller(
+    view: ListingView,
+    assets: TicketAssetRow[],
+    sale: ListingSaleDto | null,
+  ): SellerListingDto {
     return {
       ...toPublicListing(view),
       reservePriceKobo: view.listing.reservePriceKobo,
       tickets: assets.map(toTicketAsset),
+      sale,
       createdAt: view.listing.createdAt.toISOString(),
     };
   }

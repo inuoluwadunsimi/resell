@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import type { WalletDto, WalletEntryKind } from '@resell/shared';
+import type { LedgerKind, WalletDto, WalletEntryKind } from '@resell/shared';
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   ledgerAccounts,
@@ -14,14 +14,16 @@ import type { Database } from '../db/types.js';
  * Platform accounts.
  * - paystack_balance: money sitting in our Paystack balance (asset).
  * - paystack_fees: what Paystack charged us (expense).
- * - platform_fees: our cut (revenue), from M4.
- * - escrow: buyers' money held until after the event (liability), from M4.
+ * - platform_fees: our cut (revenue).
+ * - escrow: buyers' money held until after the event (liability).
+ * - payouts_in_transit: sent to Paystack Transfers, not yet confirmed (liability).
  */
 export const SYSTEM_ACCOUNTS = {
   paystack_balance: 'debit',
   paystack_fees: 'debit',
   platform_fees: 'credit',
   escrow: 'credit',
+  payouts_in_transit: 'credit',
 } as const;
 export type SystemAccount = keyof typeof SYSTEM_ACCOUNTS;
 
@@ -34,15 +36,15 @@ export interface PostingLine {
 }
 
 export interface Posting {
-  kind: WalletEntryKind;
+  kind: LedgerKind;
   /** Posting twice with the same key is a no-op. */
   idempotencyKey: string;
   description: string;
   lines: PostingLine[];
 }
 
-type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
-type Executor = Database | Tx;
+export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+export type Executor = Database | Tx;
 
 export class InsufficientFundsError extends Error {
   constructor() {
@@ -119,6 +121,20 @@ export class LedgerService {
     return true;
   }
 
+  /**
+   * Locks the user's wallet account until the transaction ends, so checks made on its balance
+   * (e.g. how much may be withdrawn) can't race another posting. Returns the balance.
+   */
+  async lockWallet(tx: Tx, userId: string): Promise<number> {
+    await this.ensureAccounts(tx, [{ wallet: userId }]);
+    const [row] = await tx
+      .select({ balance: ledgerAccounts.balanceKobo })
+      .from(ledgerAccounts)
+      .where(eq(ledgerAccounts.code, codeOf({ wallet: userId })))
+      .for('update');
+    return row!.balance;
+  }
+
   async walletBalance(userId: string, tx: Executor = this.db): Promise<number> {
     const [row] = await tx
       .select({ balance: ledgerAccounts.balanceKobo })
@@ -127,7 +143,7 @@ export class LedgerService {
     return row?.balance ?? 0;
   }
 
-  async wallet(userId: string, limit = 50): Promise<WalletDto> {
+  async wallet(userId: string, limit = 50): Promise<Omit<WalletDto, 'withdrawableKobo'>> {
     const [account] = await this.db
       .select()
       .from(ledgerAccounts)

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-/** What a Paystack payment is for. Orders and bids arrive with M4/M5. */
-export const PAYMENT_PURPOSES = ['wallet_topup'] as const;
+/** What a Paystack payment is for. Bids arrive with M5. */
+export const PAYMENT_PURPOSES = ['wallet_topup', 'order'] as const;
 export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
 
 /**
@@ -39,6 +39,7 @@ export const paymentSchema = z.object({
   purpose: z.enum(PAYMENT_PURPOSES),
   status: z.enum(PAYMENT_STATUSES),
   amountKobo: z.number().int(),
+  orderId: z.string().nullable(),
   createdAt: z.iso.datetime(),
   paidAt: z.iso.datetime().nullable(),
 });
@@ -51,8 +52,19 @@ export const checkoutSchema = z.object({
 });
 export type CheckoutDto = z.infer<typeof checkoutSchema>;
 
-export const WALLET_ENTRY_KINDS = ['wallet_topup'] as const;
-export type WalletEntryKind = (typeof WALLET_ENTRY_KINDS)[number];
+/** Kinds of ledger transaction. Those touching a wallet show in its history. */
+export const LEDGER_KINDS = [
+  'wallet_topup',
+  'order_payment',
+  'order_release',
+  'order_refund',
+  'payout',
+  'payout_settled',
+  'payout_returned',
+] as const;
+export type LedgerKind = (typeof LEDGER_KINDS)[number];
+export const WALLET_ENTRY_KINDS = LEDGER_KINDS;
+export type WalletEntryKind = LedgerKind;
 
 export const walletEntrySchema = z.object({
   id: z.string(),
@@ -66,6 +78,50 @@ export type WalletEntryDto = z.infer<typeof walletEntrySchema>;
 
 export const walletSchema = z.object({
   balanceKobo: z.number().int(),
+  /** Balance minus top-ups from the last TOPUP_WITHDRAWAL_HOLD_DAYS days. */
+  withdrawableKobo: z.number().int(),
   entries: z.array(walletEntrySchema),
 });
 export type WalletDto = z.infer<typeof walletSchema>;
+
+// ---------------------------------------------------------------------------
+// Payouts (money out: seller earnings and wallet withdrawals)
+// ---------------------------------------------------------------------------
+
+export const PAYOUT_STATUSES = [
+  'pending',
+  'processing',
+  'succeeded',
+  'failed',
+  'reversed',
+  'needs_review',
+] as const;
+export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
+export const PAYOUT_REASONS = ['withdrawal', 'sale'] as const;
+export type PayoutReason = (typeof PAYOUT_REASONS)[number];
+
+export const MIN_WITHDRAWAL_KOBO = 100_000;
+/**
+ * Topped-up money can be spent at once but only withdrawn after this many days, so a stolen
+ * card can't be cashed out to a bank account before the chargeback arrives.
+ */
+export const TOPUP_WITHDRAWAL_HOLD_DAYS = 7;
+
+export const withdrawSchema = z.object({
+  amountKobo: z.number().int().min(MIN_WITHDRAWAL_KOBO, 'The minimum withdrawal is ₦1,000'),
+  /** Defaults to the user's default payout account. */
+  bankAccountId: z.uuid().optional(),
+});
+export type Withdraw = z.infer<typeof withdrawSchema>;
+
+export const payoutSchema = z.object({
+  id: z.string(),
+  reason: z.enum(PAYOUT_REASONS),
+  status: z.enum(PAYOUT_STATUSES),
+  amountKobo: z.number().int(),
+  bankName: z.string(),
+  accountNumberLast4: z.string(),
+  createdAt: z.iso.datetime(),
+  completedAt: z.iso.datetime().nullable(),
+});
+export type PayoutDto = z.infer<typeof payoutSchema>;

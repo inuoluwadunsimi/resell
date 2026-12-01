@@ -112,7 +112,7 @@ describe('wallet and payments', () => {
 
   it('starts with an empty wallet', async () => {
     const { cookie } = await signInNewUser(t);
-    expect(await wallet(cookie)).toEqual({ balanceKobo: 0, entries: [] });
+    expect(await wallet(cookie)).toEqual({ balanceKobo: 0, withdrawableKobo: 0, entries: [] });
   });
 
   it('validates the top-up amount', async () => {
@@ -146,7 +146,7 @@ describe('wallet and payments', () => {
     expect(init).toMatchObject({
       amountKobo: 1_000_000,
       reference,
-      callbackUrl: 'http://localhost:3000/wallet/callback',
+      callbackUrl: 'http://localhost:3000/payments/callback',
     });
     expect(init.email).toMatch(/@example\.com$/);
 

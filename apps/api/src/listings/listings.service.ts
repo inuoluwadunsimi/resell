@@ -298,7 +298,8 @@ export class ListingsService {
   }
 
   async cancel(sellerId: string, id: string): Promise<void> {
-    // TODO(M4/M5): refuse once there's a paid order or a bid.
+    // Reserved and sold listings have a buyer, so only drafts and unsold active listings qualify.
+    // TODO(M5): refuse once an auction has a bid.
     const [row] = await this.db
       .update(listings)
       .set({ status: 'cancelled', cancelledAt: new Date() })
@@ -406,7 +407,7 @@ export class ListingsService {
   }
 
   /**
-   * A ticket may be on one live listing only. Conflicts: any active or sold listing; another
+   * A ticket may be on one live listing only. Conflicts: any active, reserved or sold listing; another
    * seller's draft; and (on upload) the same listing, to stop the same ticket counting twice.
    * Cancelled and expired listings release their tickets.
    */
@@ -427,7 +428,7 @@ export class ListingsService {
             and(
               ne(listings.id, opts.listingId),
               or(
-                inArray(listings.status, ['active', 'sold']),
+                inArray(listings.status, ['active', 'reserved', 'sold']),
                 and(eq(listings.status, 'draft'), ne(listings.sellerId, opts.sellerId)),
               ),
             ),

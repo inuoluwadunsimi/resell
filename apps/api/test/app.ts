@@ -71,6 +71,10 @@ export const uniquePhone = () => `+23480${String(Date.now() + counter++).slice(-
 /** Signs a fresh user in by email; returns their session cookie and id. */
 export async function signInNewUser(t: TestApp): Promise<{ cookie: string; userId: string }> {
   const { default: request } = await import('supertest');
+  // Suites sign in many users from one IP; the sign-in rate limit is tested in auth.e2e-spec.
+  const redis = t.app.get<Redis>(REDIS);
+  const keys = await redis.keys('throttle:*');
+  if (keys.length) await redis.del(...keys);
   const destination = uniqueEmail();
   await request(t.app.getHttpServer())
     .post('/v1/auth/otp/request')

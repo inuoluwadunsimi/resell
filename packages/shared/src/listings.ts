@@ -168,9 +168,21 @@ export const publicListingSchema = z.object({
 });
 export type PublicListingDto = z.infer<typeof publicListingSchema>;
 
+/** The live order on a seller's listing (reserved, sold or paid out). */
+export const listingSaleSchema = z.object({
+  orderId: z.string(),
+  status: z.enum(['awaiting_payment', 'paid', 'completed', 'cancelled']),
+  sellerPayoutKobo: z.number().int(),
+  paidAt: z.string().nullable(),
+  releaseAt: z.string().nullable(),
+  completedAt: z.string().nullable(),
+});
+export type ListingSaleDto = z.infer<typeof listingSaleSchema>;
+
 export const sellerListingSchema = publicListingSchema.extend({
   reservePriceKobo: z.number().int().nullable(),
   tickets: z.array(ticketAssetSchema),
+  sale: listingSaleSchema.nullable(),
   createdAt: z.string(),
 });
 export type SellerListingDto = z.infer<typeof sellerListingSchema>;

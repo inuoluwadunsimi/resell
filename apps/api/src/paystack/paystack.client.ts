@@ -31,6 +31,19 @@ interface PaystackBank {
   currency: string;
 }
 
+/** A transfer as Paystack reports it (amounts in kobo). */
+export interface PaystackTransfer {
+  id?: number;
+  reference: string;
+  /** pending | received | processing | queued | otp | success | failed | reversed | abandoned | blocked | rejected */
+  status: string;
+  amount: number;
+  transfer_code?: string;
+  /** Present on verified transfers in newer API versions. */
+  fee_charged?: number | null;
+  reason?: string | null;
+}
+
 /** Thin typed client for the Paystack endpoints we use. Errors surface as UpstreamError. */
 @Injectable()
 export class PaystackClient {
@@ -138,6 +151,42 @@ export class PaystackClient {
       if (!res.data.length || page >= (res.meta?.pageCount ?? 1)) break;
     }
     return all;
+  }
+
+  /** Sends money from our Paystack balance. Paystack refuses a reused reference. */
+  async initiateTransfer(input: {
+    amountKobo: number;
+    recipientCode: string;
+    reference: string;
+    reason: string;
+  }): Promise<PaystackTransfer> {
+    const res = await this.request<PaystackTransfer>('/transfer', {
+      method: 'POST',
+      body: JSON.stringify({
+        source: 'balance',
+        amount: input.amountKobo,
+        recipient: input.recipientCode,
+        reference: input.reference,
+        reason: input.reason,
+        currency: 'NGN',
+      }),
+    });
+    return res.data;
+  }
+
+  /** Null when Paystack has no transfer with this reference. */
+  async verifyTransfer(reference: string): Promise<PaystackTransfer | null> {
+    try {
+      const res = await this.request<PaystackTransfer>(
+        `/transfer/verify/${encodeURIComponent(reference)}`,
+      );
+      return res.data;
+    } catch (error) {
+      if (error instanceof UpstreamError && (error.status === 400 || error.status === 404)) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<PaystackEnvelope<T>> {
