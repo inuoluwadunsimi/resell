@@ -1,10 +1,11 @@
-import { computeFees, type PublicListingDto } from '@resell/shared';
+import { computeFees, type PublicListingDto, type WalletDto } from '@resell/shared';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { BuyBox } from '@/components/listings/buy-box';
 import { StatusBadge } from '@/components/listings/status-badge';
 import { ApiError } from '@/lib/api/errors';
-import { serverApi } from '@/lib/api/server';
+import { getCurrentUser, serverApi } from '@/lib/api/server';
 import { formatEventDate, formatPrice } from '@/lib/format';
 
 async function ListingDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -17,7 +18,11 @@ async function ListingDetail({ params }: { params: Promise<{ id: string }> }) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
+  const user = await getCurrentUser();
+  const isSeller = user?.id === listing.seller.id;
+  const wallet = user && !isSeller ? await serverApi<WalletDto>('/wallet') : null;
   const auction = listing.type === 'auction';
+  const buyable = !auction && listing.status === 'active' && !isSeller && listing.priceKobo;
   const price = auction ? listing.startPriceKobo : listing.priceKobo;
   const fees = price ? computeFees(price) : null;
 
@@ -78,13 +83,25 @@ async function ListingDetail({ params }: { params: Promise<{ id: string }> }) {
               </p>
             ) : null}
           </div>
-          <button
-            disabled
-            title="Checkout is coming soon"
-            className="h-11 w-full rounded-lg bg-zinc-900 px-6 text-sm font-medium text-white disabled:bg-zinc-400 sm:w-auto"
-          >
-            {auction ? 'Bidding opens soon' : 'Checkout coming soon'}
-          </button>
+          {buyable ? (
+            <BuyBox
+              listingId={listing.id}
+              priceKobo={listing.priceKobo!}
+              walletBalance={wallet?.balanceKobo ?? null}
+            />
+          ) : (
+            <p className="text-sm text-zinc-600">
+              {isSeller
+                ? 'This is your listing.'
+                : listing.status === 'reserved'
+                  ? 'Someone is paying for this right now. Check back in a few minutes.'
+                  : listing.status === 'sold'
+                    ? 'Sold.'
+                    : auction
+                      ? 'Bidding opens soon.'
+                      : 'Not available.'}
+            </p>
+          )}
         </div>
       </section>
 

@@ -2,7 +2,7 @@
 
 import { paymentReferenceSchema, type PaymentDto } from '@resell/shared';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
@@ -21,6 +21,7 @@ type View =
 /** Paystack returns here with ?reference=…; we ask the API until the payment settles. */
 export function PaymentStatus() {
   const params = useSearchParams();
+  const router = useRouter();
   const reference = params.get('reference') ?? params.get('trxref') ?? '';
   const valid = paymentReferenceSchema.safeParse(reference).success;
   const [view, setView] = useState<View>(valid ? { state: 'checking' } : { state: 'invalid' });
@@ -34,6 +35,10 @@ export function PaymentStatus() {
       try {
         const payment = await api<PaymentDto>(`/payments/${reference}`);
         if (cancelled) return;
+        // Ticket purchases continue on the order page, which tracks the payment itself.
+        if (payment.purpose === 'order' && payment.orderId) {
+          return router.replace(`/orders/${payment.orderId}`);
+        }
         if (payment.status !== 'pending') return setView({ state: 'done', payment });
       } catch (error) {
         if (cancelled) return;
@@ -49,7 +54,7 @@ export function PaymentStatus() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [reference, valid]);
+  }, [reference, valid, router]);
 
   const back = (
     <Link href="/wallet" className="text-sm font-medium underline underline-offset-4">
@@ -81,7 +86,7 @@ export function PaymentStatus() {
         <>
           <h1 className="text-xl font-semibold">Sign in to see this payment</h1>
           <Link
-            href={`/login?next=${encodeURIComponent(`/wallet/callback?reference=${reference}`)}`}
+            href={`/login?next=${encodeURIComponent(`/payments/callback?reference=${reference}`)}`}
             className="text-sm font-medium underline underline-offset-4"
           >
             Sign in

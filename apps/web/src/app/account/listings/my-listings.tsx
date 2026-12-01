@@ -1,6 +1,6 @@
 'use client';
 
-import type { SellerListingDto } from '@resell/shared';
+import type { ListingSaleDto, SellerListingDto } from '@resell/shared';
 import Link from 'next/link';
 import { useState } from 'react';
 import { StatusBadge } from '@/components/listings/status-badge';
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/field';
 import { post } from '@/lib/api/client';
 import { messageOf } from '@/lib/api/errors';
-import { formatEventDate, formatPrice } from '@/lib/format';
+import { formatEventDate, formatPrice, formatShortDate } from '@/lib/format';
 
 export function MyListings({ initial }: { initial: SellerListingDto[] }) {
   const [listings, setListings] = useState(initial);
@@ -53,6 +53,7 @@ export function MyListings({ initial }: { initial: SellerListingDto[] }) {
               {formatPrice(l.type === 'fixed' ? l.priceKobo : l.startPriceKobo)}
               {l.type === 'auction' ? ' starting bid' : ''} · {formatEventDate(l.event.startsAt)}
             </p>
+            {l.sale ? <SaleLine sale={l.sale} /> : null}
           </div>
           <div className="flex shrink-0 gap-1">
             {l.status === 'draft' ? (
@@ -70,6 +71,14 @@ export function MyListings({ initial }: { initial: SellerListingDto[] }) {
                 View
               </Link>
             )}
+            {l.sale && l.sale.status !== 'awaiting_payment' ? (
+              <Link
+                href={`/orders/${l.sale.orderId}`}
+                className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-zinc-100"
+              >
+                Sale
+              </Link>
+            ) : null}
             {l.status === 'draft' || l.status === 'active' ? (
               <Button variant="danger" className="h-9" onClick={() => cancel(l)}>
                 Cancel
@@ -80,4 +89,14 @@ export function MyListings({ initial }: { initial: SellerListingDto[] }) {
       ))}
     </div>
   );
+}
+
+function SaleLine({ sale }: { sale: ListingSaleDto }) {
+  const text =
+    sale.status === 'awaiting_payment'
+      ? 'A buyer is paying now'
+      : sale.status === 'completed'
+        ? `Paid out ${formatPrice(sale.sellerPayoutKobo)}`
+        : `Sold · you get ${formatPrice(sale.sellerPayoutKobo)}${sale.releaseAt ? ` after ${formatShortDate(sale.releaseAt)}` : ''}`;
+  return <p className="text-sm font-medium text-sky-800">{text}</p>;
 }

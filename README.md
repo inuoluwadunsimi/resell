@@ -59,7 +59,7 @@ by hand.
 
 Money comes in through Paystack checkout. We create a `payments` row (reference `rs_…`) before
 sending the customer to Paystack, and three paths can settle it: the return page
-(`/wallet/callback`), the webhook (`POST /v1/payments/paystack/webhook`, HMAC-SHA512 signed with
+(`/payments/callback`), the webhook (`POST /v1/payments/paystack/webhook`, HMAC-SHA512 signed with
 the secret key) and the reconciler. All three re-verify with Paystack and go through one function
 that locks the payment row, so a payment is credited exactly once.
 
@@ -67,10 +67,20 @@ that locks the payment row, so a payment is credited exactly once.
   debit). The database rejects transactions that don't balance and any update or delete of
   posted rows. Wallets can't go below zero. Paystack's fee is our expense (`system:paystack_fees`),
   so customers get the full amount they paid.
-- **Reconciler:** every 5 min it checks payments still pending after 5 minutes, and marks them
+- **Reconciler:** every 5 min it checks payments still pending after 5 minutes and open payouts, and marks them
   abandoned after 24 h. Daily at 03:00 Lagos time it compares the last 48 h of Paystack charges
   with ours (crediting any we missed) and checks every ledger balance against its lines. Problems
   are logged as errors. A Redis lock keeps each run to one instance.
+- **Orders and escrow:** buyers pay from the wallet (instant) or on Paystack (the listing is
+  `reserved` for 20 min; unpaid orders expire, and a payment that lands late either revives the
+  order or is credited to the buyer's wallet). The buyer's money sits in `system:escrow` until
+  24 h after the event starts, then fees go to `system:platform_fees` and the rest to the seller.
+  Tickets are downloadable by the buyer as soon as the order is paid.
+- **Payouts:** seller earnings and wallet withdrawals go out through Paystack Transfers
+  (`payouts` table). The wallet is debited into `system:payouts_in_transit` first; the transfer
+  result (direct, `transfer.*` webhook or reconciler) settles it, and failures return the money
+  to the wallet. Top-ups can be spent at once but withdrawn only after 7 days. **Disable
+  transfer OTP** on the Paystack dashboard, or transfers wait for review.
 - **Local testing:** set a Paystack **test** secret key in `apps/api/.env`. Webhooks need a public
   URL: use a tunnel (e.g. `cloudflared tunnel --url http://localhost:4000`) and set
   `<tunnel>/v1/payments/paystack/webhook` on the Paystack test dashboard. Without one, the return
