@@ -14,7 +14,8 @@ export default defineConfig({
       // Senders are replaced in tests; make sure real providers are never configured.
       RESEND_API_KEY: '',
       TERMII_API_KEY: '',
-      PAYSTACK_SECRET_KEY: '',
+      // A dummy key: the Paystack client is faked in tests, but webhooks need a secret to sign with.
+      PAYSTACK_SECRET_KEY: 'sk_test_e2e_not_a_real_key',
     },
     // e2e suites share one database; keep them sequential.
     fileParallelism: false,

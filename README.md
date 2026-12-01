@@ -55,6 +55,27 @@ at connect time, including redirects), with an 8 s timeout and 2 MB cap. Some si
 render everything client-side (e.g. Tix.africa answered 403 in testing); sellers then enter details
 by hand.
 
+### Payments, wallet and ledger
+
+Money comes in through Paystack checkout. We create a `payments` row (reference `rs_…`) before
+sending the customer to Paystack, and three paths can settle it: the return page
+(`/wallet/callback`), the webhook (`POST /v1/payments/paystack/webhook`, HMAC-SHA512 signed with
+the secret key) and the reconciler. All three re-verify with Paystack and go through one function
+that locks the payment row, so a payment is credited exactly once.
+
+- **Ledger:** double-entry (`ledger_accounts`, `ledger_transactions`, `ledger_lines`, positive =
+  debit). The database rejects transactions that don't balance and any update or delete of
+  posted rows. Wallets can't go below zero. Paystack's fee is our expense (`system:paystack_fees`),
+  so customers get the full amount they paid.
+- **Reconciler:** every 5 min it checks payments still pending after 5 minutes, and marks them
+  abandoned after 24 h. Daily at 03:00 Lagos time it compares the last 48 h of Paystack charges
+  with ours (crediting any we missed) and checks every ledger balance against its lines. Problems
+  are logged as errors. A Redis lock keeps each run to one instance.
+- **Local testing:** set a Paystack **test** secret key in `apps/api/.env`. Webhooks need a public
+  URL: use a tunnel (e.g. `cloudflared tunnel --url http://localhost:4000`) and set
+  `<tunnel>/v1/payments/paystack/webhook` on the Paystack test dashboard. Without one, the return
+  page and the reconciler still settle payments.
+
 ### How the web app talks to the API
 
 The browser only ever calls `/api/*` on the web origin; Next.js rewrites those to
@@ -87,3 +108,5 @@ cookie when they call the API (`apps/web/src/lib/api/server.ts`).
 - `apps/web` → Vercel, with `API_INTERNAL_URL` pointing at the Railway API.
 - `apps/api`, Postgres, Redis → Railway (run `pnpm db:migrate` as the pre-deploy step).
   Set `CORS_ORIGINS` to the web origin(s) and `TRUST_PROXY` so rate limits see client IPs.
+  Set `APP_URL` to the web origin and the Paystack webhook URL to
+  `https://<api host>/v1/payments/paystack/webhook`.

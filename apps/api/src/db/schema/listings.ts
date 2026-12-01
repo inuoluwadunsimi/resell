@@ -1,25 +1,12 @@
 import { LISTING_STATUSES, LISTING_TYPES } from '@resell/shared';
 import { sql } from 'drizzle-orm';
-import {
-  bigint,
-  boolean,
-  check,
-  index,
-  integer,
-  pgEnum,
-  pgTable,
-  text,
-  uuid,
-} from 'drizzle-orm/pg-core';
-import { timestamptz } from './columns.js';
+import { boolean, check, index, integer, pgEnum, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { kobo, timestamptz } from './columns.js';
 import { events } from './events.js';
 import { users } from './users.js';
 
 export const listingType = pgEnum('listing_type', LISTING_TYPES);
 export const listingStatus = pgEnum('listing_status', LISTING_STATUSES);
-
-/** Kobo amounts: bigint, read as JS numbers (safe up to ~₦90 trillion). */
-const kobo = () => bigint({ mode: 'number' });
 
 export const listings = pgTable(
   'listings',

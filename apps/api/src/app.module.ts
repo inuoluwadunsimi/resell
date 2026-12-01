@@ -2,6 +2,7 @@ import { Module, StandardSchemaValidationPipe } from '@nestjs/common';
 import { APP_GUARD, APP_PIPE } from '@nestjs/core';
 import type { IncomingHttpHeaders } from 'node:http';
 import { AuthenticationModule } from '@nestjs/authentication';
+import { ScheduleModule } from '@nestjs/schedule';
 import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module.js';
 import { BankingModule } from './banking/banking.module.js';
@@ -10,6 +11,7 @@ import { AppConfig } from './config/config.service.js';
 import { DatabaseModule } from './db/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ListingsModule } from './listings/listings.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 import { AppStorageModule } from './storage/storage.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { RedisThrottlerStorage } from './throttler/redis-throttler.storage.js';
@@ -23,6 +25,7 @@ import { UsersModule } from './users/users.module.js';
     DatabaseModule,
     RedisModule,
     AppStorageModule,
+    ScheduleModule.forRoot(),
     ThrottlerModule.forRootAsync({
       imports: [ThrottlerStorageModule],
       useFactory: (storage: RedisThrottlerStorage) => ({
@@ -62,6 +65,7 @@ import { UsersModule } from './users/users.module.js';
     AuthModule,
     BankingModule,
     ListingsModule,
+    PaymentsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },

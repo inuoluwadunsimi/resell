@@ -36,6 +36,13 @@
       "when": 1795961094812,
       "tag": "0004_event_source_url",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796152593491,
+      "tag": "0005_payments_and_ledger",
+      "breakpoints": true
     }
   ]
 }

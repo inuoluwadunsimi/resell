@@ -47,7 +47,7 @@ describe('validateEnv', () => {
 
   it('requires provider secrets and object storage in production', () => {
     expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow(
-      /RESEND_API_KEY[\s\S]*EMAIL_FROM[\s\S]*TERMII_API_KEY[\s\S]*PAYSTACK_SECRET_KEY[\s\S]*STORAGE_DRIVER/,
+      /RESEND_API_KEY[\s\S]*EMAIL_FROM[\s\S]*TERMII_API_KEY[\s\S]*PAYSTACK_SECRET_KEY[\s\S]*APP_URL[\s\S]*STORAGE_DRIVER/,
     );
   });
 });

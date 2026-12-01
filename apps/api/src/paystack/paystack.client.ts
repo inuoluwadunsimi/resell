@@ -1,13 +1,26 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import type { Bank } from '@resell/shared';
-import { fetchJson } from '../common/http.js';
+import { fetchJson, UpstreamError } from '../common/http.js';
 import { AppConfig } from '../config/config.service.js';
 
 interface PaystackEnvelope<T> {
   status: boolean;
   message: string;
   data: T;
-  meta?: { next?: string | null };
+  meta?: { next?: string | null; page?: number; pageCount?: number };
+}
+
+/** A transaction as Paystack reports it (amounts in kobo). */
+export interface PaystackTransaction {
+  id: number;
+  status: string;
+  reference: string;
+  amount: number;
+  currency: string;
+  fees: number | null;
+  channel: string | null;
+  paid_at: string | null;
+  gateway_response: string | null;
 }
 
 interface PaystackBank {
@@ -71,6 +84,60 @@ export class PaystackClient {
       }),
     });
     return { recipientCode: res.data.recipient_code };
+  }
+
+  async initializeTransaction(input: {
+    email: string;
+    amountKobo: number;
+    reference: string;
+    callbackUrl: string;
+    metadata: Record<string, unknown>;
+  }): Promise<{ authorizationUrl: string }> {
+    const res = await this.request<{ authorization_url: string }>('/transaction/initialize', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: input.email,
+        amount: input.amountKobo,
+        currency: 'NGN',
+        reference: input.reference,
+        callback_url: input.callbackUrl,
+        metadata: input.metadata,
+      }),
+    });
+    return { authorizationUrl: res.data.authorization_url };
+  }
+
+  /** Null when Paystack has no transaction with this reference (never initialized). */
+  async verifyTransaction(reference: string): Promise<PaystackTransaction | null> {
+    try {
+      const res = await this.request<PaystackTransaction>(
+        `/transaction/verify/${encodeURIComponent(reference)}`,
+      );
+      return res.data;
+    } catch (error) {
+      if (error instanceof UpstreamError && (error.status === 400 || error.status === 404)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  /** Successful transactions in [from, to), every page. */
+  async listSuccessfulTransactions(from: Date, to: Date): Promise<PaystackTransaction[]> {
+    const all: PaystackTransaction[] = [];
+    for (let page = 1; page <= 100; page++) {
+      const query = new URLSearchParams({
+        status: 'success',
+        from: from.toISOString(),
+        to: to.toISOString(),
+        perPage: '100',
+        page: String(page),
+      });
+      const res = await this.request<PaystackTransaction[]>(`/transaction?${query}`);
+      all.push(...res.data);
+      if (!res.data.length || page >= (res.meta?.pageCount ?? 1)) break;
+    }
+    return all;
   }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<PaystackEnvelope<T>> {

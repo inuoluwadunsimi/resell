@@ -6,7 +6,10 @@ import { configureApp } from './bootstrap.js';
 import { AppConfig } from './config/config.service.js';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    // Webhook signatures are computed over the exact bytes received.
+    rawBody: true,
+  });
   configureApp(app);
   const port = app.get(AppConfig).get('PORT');
   await app.listen(port);

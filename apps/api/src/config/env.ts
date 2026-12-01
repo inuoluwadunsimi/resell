@@ -23,6 +23,8 @@ export const envSchema = z
           .map((origin) => origin.trim())
           .filter(Boolean),
       ),
+    /** Public web app origin: where Paystack sends customers back after paying. */
+    APP_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
     /** Express "trust proxy": false, true, a hop count, or a subnet list. */
     TRUST_PROXY: z
       .string()
@@ -69,6 +71,13 @@ export const envSchema = z
       if (!env[key]) {
         ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required in production` });
       }
+    }
+    if (!env.APP_URL.startsWith('https://')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['APP_URL'],
+        message: 'APP_URL must be https in production',
+      });
     }
     if (env.STORAGE_DRIVER !== 's3') {
       ctx.addIssue({

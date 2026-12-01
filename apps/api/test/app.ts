@@ -48,7 +48,7 @@ export async function createTestApp(
       .overrideProvider(STORAGE_MODULE_OPTIONS)
       .useValue({ default: 'tickets', disks: { tickets } }),
   ).compile();
-  const app = moduleRef.createNestApplication({ logger: ['error'] });
+  const app = moduleRef.createNestApplication({ logger: ['error'], rawBody: true });
   configureApp(app);
   await app.init();
   // Every suite shares one client IP; start each with fresh rate-limit counters (test Redis db only).

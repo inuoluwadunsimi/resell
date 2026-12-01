@@ -42,6 +42,13 @@ async function AccountDetails() {
       </section>
 
       <section className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">Wallet</h2>
+        <Link href="/wallet" className="text-sm font-medium underline underline-offset-4">
+          Balance and top-ups →
+        </Link>
+      </section>
+
+      <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">Selling</h2>
         <Link href="/account/listings" className="text-sm font-medium underline underline-offset-4">
           My listings →
