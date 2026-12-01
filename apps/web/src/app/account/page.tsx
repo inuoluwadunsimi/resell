@@ -46,6 +46,9 @@ async function AccountDetails() {
         <Link href="/account/orders" className="text-sm font-medium underline underline-offset-4">
           My orders →
         </Link>
+        <Link href="/account/bids" className="text-sm font-medium underline underline-offset-4">
+          My bids →
+        </Link>
       </section>
 
       <section className="flex flex-col gap-2">

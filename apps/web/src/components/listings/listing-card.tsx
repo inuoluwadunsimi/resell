@@ -23,10 +23,14 @@ export function ListingCard({ listing }: { listing: PublicListingDto }) {
       </div>
       <div className="shrink-0 text-right">
         <p className="font-semibold">
-          {formatPrice(auction ? listing.startPriceKobo : listing.priceKobo)}
+          {formatPrice(
+            auction ? (listing.currentBidKobo ?? listing.startPriceKobo) : listing.priceKobo,
+          )}
         </p>
         <p className="text-xs text-zinc-500">
-          {auction ? `Auction · ends ${formatShortDate(listing.auctionEndsAt!)}` : 'Buy now'}
+          {auction
+            ? `${listing.bidCount ? `${listing.bidCount} ${listing.bidCount === 1 ? 'bid' : 'bids'}` : 'No bids'} · ends ${formatShortDate(listing.auctionEndsAt!)}`
+            : 'Buy now'}
         </p>
       </div>
     </Link>

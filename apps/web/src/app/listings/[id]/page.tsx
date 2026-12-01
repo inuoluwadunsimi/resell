@@ -1,7 +1,13 @@
-import { computeFees, type PublicListingDto, type WalletDto } from '@resell/shared';
+import {
+  computeFees,
+  type AuctionDto,
+  type PublicListingDto,
+  type WalletDto,
+} from '@resell/shared';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { BidBox } from '@/components/listings/bid-box';
 import { BuyBox } from '@/components/listings/buy-box';
 import { StatusBadge } from '@/components/listings/status-badge';
 import { ApiError } from '@/lib/api/errors';
@@ -22,9 +28,12 @@ async function ListingDetail({ params }: { params: Promise<{ id: string }> }) {
   const isSeller = user?.id === listing.seller.id;
   const wallet = user && !isSeller ? await serverApi<WalletDto>('/wallet') : null;
   const auction = listing.type === 'auction';
+  const auctionState =
+    auction && listing.status !== 'draft' && listing.status !== 'cancelled'
+      ? await serverApi<AuctionDto>(`/listings/${id}/auction`)
+      : null;
   const buyable = !auction && listing.status === 'active' && !isSeller && listing.priceKobo;
-  const price = auction ? listing.startPriceKobo : listing.priceKobo;
-  const fees = price ? computeFees(price) : null;
+  const fees = listing.priceKobo ? computeFees(listing.priceKobo) : null;
 
   return (
     <>
@@ -46,7 +55,7 @@ async function ListingDetail({ params }: { params: Promise<{ id: string }> }) {
         </p>
       </header>
 
-      <section className="grid gap-4 rounded-xl border border-zinc-200 p-4 sm:grid-cols-2">
+      <section className="grid gap-6 rounded-xl border border-zinc-200 p-4 sm:grid-cols-2">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           {listing.seatInfo ? (
             <>
@@ -69,40 +78,42 @@ async function ListingDetail({ params }: { params: Promise<{ id: string }> }) {
               : 'Not barcode-checked'}
           </dd>
         </dl>
-        <div className="flex flex-col gap-3 sm:items-end">
-          <div className="sm:text-right">
-            <p className="text-sm text-zinc-500">{auction ? 'Starting bid' : 'Price'}</p>
-            <p className="text-3xl font-bold">{formatPrice(price)}</p>
-            {fees ? (
-              <p className="text-xs text-zinc-500">+ {formatPrice(fees.buyerFee)} buyer fee</p>
-            ) : null}
-            {auction ? (
-              <p className="mt-1 text-sm text-zinc-600">
-                Ends {formatEventDate(listing.auctionEndsAt!)}
-                {listing.hasReserve ? ' · Reserve price' : ''}
+        {auctionState ? (
+          <BidBox
+            initial={auctionState}
+            isSeller={isSeller}
+            walletBalance={wallet?.balanceKobo ?? null}
+          />
+        ) : (
+          <div className="flex flex-col gap-3 sm:items-end">
+            <div className="sm:text-right">
+              <p className="text-sm text-zinc-500">{auction ? 'Starting bid' : 'Price'}</p>
+              <p className="text-3xl font-bold">
+                {formatPrice(auction ? listing.startPriceKobo : listing.priceKobo)}
               </p>
-            ) : null}
-          </div>
-          {buyable ? (
-            <BuyBox
-              listingId={listing.id}
-              priceKobo={listing.priceKobo!}
-              walletBalance={wallet?.balanceKobo ?? null}
-            />
-          ) : (
-            <p className="text-sm text-zinc-600">
-              {isSeller
-                ? 'This is your listing.'
-                : listing.status === 'reserved'
-                  ? 'Someone is paying for this right now. Check back in a few minutes.'
-                  : listing.status === 'sold'
-                    ? 'Sold.'
-                    : auction
-                      ? 'Bidding opens soon.'
+              {fees ? (
+                <p className="text-xs text-zinc-500">+ {formatPrice(fees.buyerFee)} buyer fee</p>
+              ) : null}
+            </div>
+            {buyable ? (
+              <BuyBox
+                listingId={listing.id}
+                priceKobo={listing.priceKobo!}
+                walletBalance={wallet?.balanceKobo ?? null}
+              />
+            ) : (
+              <p className="text-sm text-zinc-600">
+                {isSeller
+                  ? 'This is your listing.'
+                  : listing.status === 'reserved'
+                    ? 'Someone is paying for this right now. Check back in a few minutes.'
+                    : listing.status === 'sold'
+                      ? 'Sold.'
                       : 'Not available.'}
-            </p>
-          )}
-        </div>
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       {listing.description ? (

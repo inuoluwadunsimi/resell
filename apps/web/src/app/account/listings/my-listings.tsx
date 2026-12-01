@@ -50,8 +50,12 @@ export function MyListings({ initial }: { initial: SellerListingDto[] }) {
             </div>
             <p className="text-sm text-zinc-600">
               {l.ticketCount} × {l.ticketType} ·{' '}
-              {formatPrice(l.type === 'fixed' ? l.priceKobo : l.startPriceKobo)}
-              {l.type === 'auction' ? ' starting bid' : ''} · {formatEventDate(l.event.startsAt)}
+              {l.type === 'fixed'
+                ? formatPrice(l.priceKobo)
+                : l.currentBidKobo
+                  ? `${formatPrice(l.currentBidKobo)} top bid (${l.bidCount} ${l.bidCount === 1 ? 'bid' : 'bids'})`
+                  : `${formatPrice(l.startPriceKobo)} starting bid`}{' '}
+              · {formatEventDate(l.event.startsAt)}
             </p>
             {l.sale ? <SaleLine sale={l.sale} /> : null}
           </div>
@@ -79,7 +83,7 @@ export function MyListings({ initial }: { initial: SellerListingDto[] }) {
                 Sale
               </Link>
             ) : null}
-            {l.status === 'draft' || l.status === 'active' ? (
+            {l.status === 'draft' || (l.status === 'active' && !l.currentBidKobo) ? (
               <Button variant="danger" className="h-9" onClick={() => cancel(l)}>
                 Cancel
               </Button>

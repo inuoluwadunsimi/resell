@@ -39,6 +39,14 @@ export function PaymentStatus() {
         if (payment.purpose === 'order' && payment.orderId) {
           return router.replace(`/orders/${payment.orderId}`);
         }
+        // Bids continue on the auction page once the payment settles (or we stop waiting).
+        if (
+          payment.purpose === 'bid' &&
+          payment.listingId &&
+          (payment.status !== 'pending' || polls >= 5)
+        ) {
+          return router.replace(`/listings/${payment.listingId}`);
+        }
         if (payment.status !== 'pending') return setView({ state: 'done', payment });
       } catch (error) {
         if (cancelled) return;

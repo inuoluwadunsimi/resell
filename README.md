@@ -73,7 +73,7 @@ that locks the payment row, so a payment is credited exactly once.
   are logged as errors. A Redis lock keeps each run to one instance.
 - **Orders and escrow:** buyers pay from the wallet (instant) or on Paystack (the listing is
   `reserved` for 20 min; unpaid orders expire, and a payment that lands late either revives the
-  order or is credited to the buyer's wallet). The buyer's money sits in `system:escrow` until
+  order or is refunded to its source). The buyer's money sits in `system:escrow` until
   24 h after the event starts, then fees go to `system:platform_fees` and the rest to the seller.
   Tickets are downloadable by the buyer as soon as the order is paid.
 - **Payouts:** seller earnings and wallet withdrawals go out through Paystack Transfers
@@ -81,6 +81,17 @@ that locks the payment row, so a payment is credited exactly once.
   result (direct, `transfer.*` webhook or reconciler) settles it, and failures return the money
   to the wallet. Top-ups can be spent at once but withdrawn only after 7 days. **Disable
   transfer OTP** on the Paystack dashboard, or transfers wait for review.
+- **Auctions:** a bid holds the bid plus the buyer fee in `system:bid_holds`, from the wallet
+  or a Paystack payment (`bid_fundings`); raising pays only the difference. A Paystack payment
+  counts only if nothing changed while it was pending (still open, not outbid); otherwise it is
+  refunded. Outbid bidders keep their money held until they withdraw or the auction closes. A
+  job every minute closes ended auctions: the top bid wins if it meets the reserve (its held
+  money becomes a paid order in escrow), everyone else is returned. Bids in the last 5 min extend
+  the end by 5 min. Listings with bids can't be cancelled.
+- **Refunds:** Paystack money goes back to the card or account it came from through the Refund
+  API (`refunds`, our `rf_…` reference makes retries safe), via `system:refunds_in_transit`.
+  `refund.*` webhooks and the reconciler confirm them; a refund Paystack fails goes to the
+  user's wallet instead. Paystack keeps its original charge fee, which we absorb.
 - **Local testing:** set a Paystack **test** secret key in `apps/api/.env`. Webhooks need a public
   URL: use a tunnel (e.g. `cloudflared tunnel --url http://localhost:4000`) and set
   `<tunnel>/v1/payments/paystack/webhook` on the Paystack test dashboard. Without one, the return
