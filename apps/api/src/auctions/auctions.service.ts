@@ -37,6 +37,7 @@ import type { Database } from '../db/types.js';
 import { InsufficientFundsError, LedgerService, type Tx } from '../ledger/ledger.service.js';
 import { PaymentsService, receivedLines, type AfterCommit } from '../payments/payments.service.js';
 import { RefundsService } from '../payments/refunds.service.js';
+import { shareBankAccount } from '../banking/linked-accounts.js';
 
 const MINUTE = 60_000;
 
@@ -93,6 +94,12 @@ export class AuctionsService implements OnModuleInit {
       }
       if (listing.sellerId === user.id) {
         throw unprocessable('own_listing', "You can't bid on your own listing");
+      }
+      if (await shareBankAccount(tx, user.id, listing.sellerId)) {
+        throw unprocessable(
+          'linked_account',
+          "You can't bid on this listing: your account is linked to the seller's",
+        );
       }
       if (!isOpen(listing, event)) {
         throw new ConflictException({
@@ -520,7 +527,32 @@ export class AuctionsService implements OnModuleInit {
     return refundIds;
   }
 
-  private async dispatchRefunds(ids: string[]): Promise<void> {
+  /**
+   * Ends an auction early with no winner (the seller was suspended): every bidder gets their
+   * money back. The caller locks the listing and sets its status; dispatch the returned
+   * refund ids after commit.
+   */
+  async cancelBids(tx: Tx, listingId: string, reason: string): Promise<string[]> {
+    const active = await tx
+      .select()
+      .from(bids)
+      .where(and(eq(bids.listingId, listingId), eq(bids.status, 'active')))
+      .orderBy(asc(bids.id))
+      .for('update');
+    const refundIds: string[] = [];
+    for (const bid of active) {
+      refundIds.push(...(await this.release(tx, bid, reason)));
+      await tx.update(bids).set({ status: 'lost', heldKobo: 0 }).where(eq(bids.id, bid.id));
+    }
+    const allBids = tx.select({ id: bids.id }).from(bids).where(eq(bids.listingId, listingId));
+    await tx
+      .update(bidFundings)
+      .set({ status: 'void' })
+      .where(and(inArray(bidFundings.bidId, allBids), eq(bidFundings.status, 'pending')));
+    return refundIds;
+  }
+
+  async dispatchRefunds(ids: string[]): Promise<void> {
     for (const id of ids) await this.refunds.dispatch(id);
   }
 

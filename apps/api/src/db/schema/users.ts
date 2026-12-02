@@ -17,6 +17,9 @@ export const users = pgTable(
     displayName: text(),
     role: userRole().notNull().default('user'),
     status: userStatus().notNull().default('active'),
+    suspendedAt: timestamptz(),
+    /** Shown to admins only. */
+    suspendedReason: text(),
     createdAt: timestamptz().notNull().defaultNow(),
     updatedAt: timestamptz()
       .notNull()

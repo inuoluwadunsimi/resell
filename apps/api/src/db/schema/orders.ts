@@ -54,6 +54,8 @@ export const orders = pgTable(
     completedAt: timestamptz(),
     cancelledAt: timestamptz(),
     cancelReason: text(),
+    /** A dispute was decided for the buyer. */
+    refundedAt: timestamptz(),
     ticketsFirstViewedAt: timestamptz(),
     createdAt: timestamptz().notNull().defaultNow(),
     updatedAt: timestamptz()

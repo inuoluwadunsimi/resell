@@ -12,6 +12,7 @@ const label: Record<OrderDto['status'], string> = {
   paid: 'Paid',
   completed: 'Completed',
   cancelled: 'Cancelled',
+  refunded: 'Refunded',
 };
 
 async function Orders() {

@@ -10,5 +10,6 @@ import { AuctionsService } from './auctions.service.js';
   imports: [PaymentsModule, ListingsModule],
   controllers: [AuctionsController],
   providers: [AuctionsService, AuctionsQueries, AuctionsScheduler],
+  exports: [AuctionsService],
 })
 export class AuctionsModule {}

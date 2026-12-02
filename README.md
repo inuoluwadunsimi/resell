@@ -92,6 +92,20 @@ that locks the payment row, so a payment is credited exactly once.
   API (`refunds`, our `rf_…` reference makes retries safe), via `system:refunds_in_transit`.
   `refund.*` webhooks and the reconciler confirm them; a refund Paystack fails goes to the
   user's wallet instead. Paystack keeps its original charge fee, which we absorb.
+- **Disputes:** a buyer can dispute a paid order until escrow is released (24h after the event
+  starts); an open dispute stops the release. Buyer, seller and admins talk in a thread (photo or
+  PDF evidence on the tickets disk). An admin either releases the sale or refunds the buyer in
+  full to source (Paystack payments refunded, wallet money to the wallet; order `refunded`).
+  Disputes lost as a seller count as strikes, shown to admins.
+- **Ratings:** once the event has started the buyer rates the seller 1–5 once per order. Average,
+  count and completed sales show on listings and at `GET /v1/sellers/:id`.
+- **Linked accounts:** a user who has ever saved the same payout bank account as the seller can't
+  bid on, buy or rate that seller's listings.
+- **Admin (`/v1/admin/*`, `users.role = 'admin'`):** summary with system balances, disputes,
+  user search, suspend (signs out, cancels listings and refunds their bidders, holds unreleased
+  escrow) and reinstate, and refunds/payouts stuck in `needs_review` (retry, or credit the
+  wallet once the Paystack dashboard confirms it won't go through). Make someone an admin with
+  `update users set role = 'admin' where email = '…';`.
 - **Local testing:** set a Paystack **test** secret key in `apps/api/.env`. Webhooks need a public
   URL: use a tunnel (e.g. `cloudflared tunnel --url http://localhost:4000`) and set
   `<tunnel>/v1/payments/paystack/webhook` on the Paystack test dashboard. Without one, the return

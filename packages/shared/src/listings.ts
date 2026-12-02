@@ -145,13 +145,23 @@ export const ticketAssetSchema = z.object({
 });
 export type TicketAssetDto = z.infer<typeof ticketAssetSchema>;
 
+/** Seller reputation, shown on listings. */
+export const sellerStatsSchema = z.object({
+  /** Average score to one decimal; null until rated. */
+  rating: z.number().nullable(),
+  ratingCount: z.number().int(),
+  /** Sales completed (escrow released). */
+  salesCount: z.number().int(),
+});
+export type SellerStatsDto = z.infer<typeof sellerStatsSchema>;
+
 /** What anyone can see about a listing. Never includes ticket files or the reserve price. */
 export const publicListingSchema = z.object({
   id: z.string(),
   type: listingTypeEnum,
   status: listingStatusEnum,
   event: eventSchema,
-  seller: z.object({ id: z.string(), displayName: z.string() }),
+  seller: z.object({ id: z.string(), displayName: z.string() }).extend(sellerStatsSchema.shape),
   ticketCount: z.number().int(),
   ticketType: z.string(),
   seatInfo: z.string().nullable(),
@@ -174,7 +184,9 @@ export type PublicListingDto = z.infer<typeof publicListingSchema>;
 /** The live order on a seller's listing (reserved, sold or paid out). */
 export const listingSaleSchema = z.object({
   orderId: z.string(),
-  status: z.enum(['awaiting_payment', 'paid', 'completed', 'cancelled']),
+  status: z.enum(['awaiting_payment', 'paid', 'completed', 'cancelled', 'refunded']),
+  /** A buyer dispute is open: payout is on hold. */
+  disputed: z.boolean(),
   sellerPayoutKobo: z.number().int(),
   paidAt: z.string().nullable(),
   releaseAt: z.string().nullable(),

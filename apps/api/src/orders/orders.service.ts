@@ -14,14 +14,16 @@ import {
   type CheckoutDto,
   type PaymentMethod,
 } from '@resell/shared';
-import { and, asc, eq, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, lt, notExists, sql } from 'drizzle-orm';
 import { AppConfig } from '../config/config.service.js';
 import {
+  disputes,
   events,
   listings,
   orders,
   payments,
   ticketAssets,
+  users,
   type EventRow,
   type ListingRow,
   type OrderRow,
@@ -38,6 +40,7 @@ import {
 import { PaymentsService, receivedLines, type AfterCommit } from '../payments/payments.service.js';
 import { PayoutsService } from '../payments/payouts.service.js';
 import { RefundsService } from '../payments/refunds.service.js';
+import { shareBankAccount } from '../banking/linked-accounts.js';
 
 const unprocessable = (errorCode: string, message: string) =>
   new UnprocessableEntityException({ message, errorCode });
@@ -79,6 +82,12 @@ export class OrdersService implements OnModuleInit {
 
         if (listing.sellerId === buyer.id) {
           throw unprocessable('own_listing', "You can't buy your own listing");
+        }
+        if (await shareBankAccount(tx, buyer.id, listing.sellerId)) {
+          throw unprocessable(
+            'linked_account',
+            "You can't buy this listing: your account is linked to the seller's",
+          );
         }
         if (listing.status === 'reserved') {
           const [mine] = await tx
@@ -319,7 +328,21 @@ export class OrdersService implements OnModuleInit {
     const due = await this.db
       .select({ id: orders.id })
       .from(orders)
-      .where(and(eq(orders.status, 'paid'), lt(orders.releaseAt, now)))
+      .innerJoin(users, eq(users.id, orders.sellerId))
+      .where(
+        and(
+          eq(orders.status, 'paid'),
+          lt(orders.releaseAt, now),
+          // Suspended sellers aren't paid until an admin reinstates them or refunds the buyer.
+          eq(users.status, 'active'),
+          notExists(
+            this.db
+              .select({ one: sql`1` })
+              .from(disputes)
+              .where(and(eq(disputes.orderId, orders.id), eq(disputes.status, 'open'))),
+          ),
+        ),
+      )
       .orderBy(asc(orders.releaseAt))
       .limit(200);
     let released = 0;
@@ -334,6 +357,12 @@ export class OrdersService implements OnModuleInit {
             .for('update', { of: orders });
           if (!order || order.order.status !== 'paid') return undefined;
           const o = order.order;
+          // A dispute opened since the query above (it locks the order too).
+          const [dispute] = await tx
+            .select({ id: disputes.id })
+            .from(disputes)
+            .where(and(eq(disputes.orderId, o.id), eq(disputes.status, 'open')));
+          if (dispute) return undefined;
           await this.ledger.post(tx, {
             kind: 'order_release',
             idempotencyKey: `release:${o.id}`,
