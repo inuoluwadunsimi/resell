@@ -37,6 +37,8 @@ import type { Database } from '../db/types.js';
 import { InsufficientFundsError, LedgerService, type Tx } from '../ledger/ledger.service.js';
 import { PaymentsService, receivedLines, type AfterCommit } from '../payments/payments.service.js';
 import { RefundsService } from '../payments/refunds.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { messages } from '../notifications/messages.js';
 import { shareBankAccount } from '../banking/linked-accounts.js';
 
 const MINUTE = 60_000;
@@ -67,6 +69,7 @@ export class AuctionsService implements OnModuleInit {
     private readonly ledger: LedgerService,
     private readonly payments: PaymentsService,
     private readonly refunds: RefundsService,
+    private readonly notifications: NotificationsService,
     private readonly config: AppConfig,
   ) {}
 
@@ -383,8 +386,37 @@ export class AuctionsService implements OnModuleInit {
         .set({ status: 'won', orderId: order!.id })
         .where(eq(bids.id, winner.id));
       await tx.update(listings).set({ status: 'sold' }).where(eq(listings.id, listingId));
+      await this.notifications.queue(
+        tx,
+        winner.bidderId,
+        messages.auctionWon({
+          orderId: order!.id,
+          eventName: event.name,
+          totalKobo: winner.heldKobo,
+        }),
+      );
+      await this.notifications.queue(
+        tx,
+        listing.sellerId,
+        messages.auctionEndedSeller({
+          listingId,
+          eventName: event.name,
+          soldForKobo: winner.amountKobo,
+          orderId: order!.id,
+        }),
+      );
     } else {
       await tx.update(listings).set({ status: 'expired' }).where(eq(listings.id, listingId));
+      await this.notifications.queue(
+        tx,
+        listing.sellerId,
+        messages.auctionEndedSeller({
+          listingId,
+          eventName: event.name,
+          soldForKobo: null,
+          orderId: null,
+        }),
+      );
     }
 
     const losers = await tx
@@ -408,6 +440,11 @@ export class AuctionsService implements OnModuleInit {
       refundIds.push(...(await this.release(tx, bid, reason)));
       await tx.update(bids).set({ status: 'lost', heldKobo: 0 }).where(eq(bids.id, bid.id));
     }
+    await this.notifications.queue(
+      tx,
+      losers.map((b) => b.bidderId),
+      messages.auctionLost({ listingId, eventName: event.name }),
+    );
     const allBids = tx.select({ id: bids.id }).from(bids).where(eq(bids.listingId, listingId));
     await tx
       .update(bidFundings)
@@ -458,16 +495,34 @@ export class AuctionsService implements OnModuleInit {
     heldKobo: number,
   ): Promise<void> {
     const now = new Date();
+    const previous = await this.leader(tx, listing.id);
     await tx
       .update(bids)
       .set({ status: 'active', amountKobo, heldKobo, amountSetAt: now })
       .where(eq(bids.id, bid.id));
-    await tx.insert(bidHistory).values({
-      listingId: listing.id,
-      bidderId: bid.bidderId,
-      amountKobo,
-      createdAt: now,
-    });
+    const [step] = await tx
+      .insert(bidHistory)
+      .values({
+        listingId: listing.id,
+        bidderId: bid.bidderId,
+        amountKobo,
+        createdAt: now,
+      })
+      .returning({ id: bidHistory.id });
+    // Raises are only accepted at or above the minimum next bid, so a different leader
+    // before this bid has just been overtaken.
+    if (previous && previous.bidderId !== bid.bidderId) {
+      await this.notifications.queue(
+        tx,
+        previous.bidderId,
+        messages.outbid({
+          listingId: listing.id,
+          eventName: event.name,
+          newBidKobo: amountKobo,
+          stepKey: String(step!.id),
+        }),
+      );
+    }
 
     const window = AUCTION_SNIPE_WINDOW_MINUTES * MINUTE;
     const endsAt = listing.auctionEndsAt!.getTime();

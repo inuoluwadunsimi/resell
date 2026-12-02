@@ -106,6 +106,11 @@ that locks the payment row, so a payment is credited exactly once.
   escrow) and reinstate, and refunds/payouts stuck in `needs_review` (retry, or credit the
   wallet once the Paystack dashboard confirms it won't go through). Make someone an admin with
   `update users set role = 'admin' where email = '…';`.
+- **Notifications:** emails (Resend) and SMS (Termii) go through the `notifications` outbox,
+  written in the same transaction as the change they announce and sent every 10 seconds
+  (retried with backoff, `failed` after 6 attempts or a permanent 4xx). Sales, auction results,
+  disputes and failed transfers also go by SMS to users with a phone; phone-only users get
+  everything by SMS. Without provider keys they are logged instead.
 - **Local testing:** set a Paystack **test** secret key in `apps/api/.env`. Webhooks need a public
   URL: use a tunnel (e.g. `cloudflared tunnel --url http://localhost:4000`) and set
   `<tunnel>/v1/payments/paystack/webhook` on the Paystack test dashboard. Without one, the return

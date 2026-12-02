@@ -23,7 +23,7 @@ export default async function setup(): Promise<void> {
   const pool = new pg.Pool({ connectionString: DATABASE_URL });
   await migrate(drizzle(pool), { migrationsFolder: './drizzle' });
   await pool.query(
-    'truncate table users, sessions, bank_accounts, events, listings, ticket_assets, ticket_fingerprints, orders, payouts, payments, refunds, disputes, dispute_messages, ratings, bids, bid_fundings, bid_history, webhook_events, ledger_lines, ledger_transactions, ledger_accounts cascade',
+    'truncate table users, sessions, bank_accounts, events, listings, ticket_assets, ticket_fingerprints, orders, payouts, payments, refunds, disputes, dispute_messages, ratings, notifications, bids, bid_fundings, bid_history, webhook_events, ledger_lines, ledger_transactions, ledger_accounts cascade',
   );
   await pool.end();
 

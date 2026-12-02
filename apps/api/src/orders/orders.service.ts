@@ -40,6 +40,8 @@ import {
 import { PaymentsService, receivedLines, type AfterCommit } from '../payments/payments.service.js';
 import { PayoutsService } from '../payments/payouts.service.js';
 import { RefundsService } from '../payments/refunds.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { messages } from '../notifications/messages.js';
 import { shareBankAccount } from '../banking/linked-accounts.js';
 
 const unprocessable = (errorCode: string, message: string) =>
@@ -66,6 +68,7 @@ export class OrdersService implements OnModuleInit {
     private readonly payments: PaymentsService,
     private readonly payouts: PayoutsService,
     private readonly refunds: RefundsService,
+    private readonly notifications: NotificationsService,
     private readonly config: AppConfig,
   ) {}
 
@@ -174,6 +177,7 @@ export class OrdersService implements OnModuleInit {
             throw error;
           }
           await tx.update(listings).set({ status: 'sold' }).where(eq(listings.id, listingId));
+          await this.notifyPaid(tx, order!, event.name);
           return { order: order!, payment: null };
         }
 
@@ -276,6 +280,7 @@ export class OrdersService implements OnModuleInit {
         })
         .where(eq(orders.id, order.id));
       await tx.update(listings).set({ status: 'sold' }).where(eq(listings.id, listing.id));
+      await this.notifyPaid(tx, order, event.name);
       return;
     }
 
@@ -386,6 +391,16 @@ export class OrdersService implements OnModuleInit {
             reason: 'sale',
             orderId: o.id,
           });
+          await this.notifications.queue(
+            tx,
+            o.sellerId,
+            messages.saleReleased({
+              orderId: o.id,
+              eventName: order.eventName,
+              payoutKobo: o.sellerPayoutKobo,
+              toBank: !!payout,
+            }),
+          );
           if (!payout) {
             this.logger.warn(
               `Seller of order ${o.id} has no bank account; earnings stay in wallet`,
@@ -404,6 +419,23 @@ export class OrdersService implements OnModuleInit {
       }
     }
     return released;
+  }
+
+  private async notifyPaid(tx: Tx, order: OrderRow, eventName: string): Promise<void> {
+    await this.notifications.queue(
+      tx,
+      order.buyerId,
+      messages.orderPaidBuyer({ orderId: order.id, eventName, totalKobo: order.totalKobo }),
+    );
+    await this.notifications.queue(
+      tx,
+      order.sellerId,
+      messages.orderPaidSeller({
+        orderId: order.id,
+        eventName,
+        payoutKobo: order.sellerPayoutKobo,
+      }),
+    );
   }
 
   /** Cancels an unpaid order and frees its listing. False if it was no longer unpaid. */

@@ -10,6 +10,7 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { detectContentType, InjectDisk, type StorageDisk } from '@nestjs/storage';
 import {
   DISPUTE_ATTACHMENT_TYPES,
+  DISPUTE_REASON_LABELS,
   type DisputeParty,
   type OpenDispute,
   type ResolveDispute,
@@ -32,6 +33,8 @@ import type { Database } from '../db/types.js';
 import { constraintOf, LedgerService, type Tx } from '../ledger/ledger.service.js';
 import { canDispute } from '../orders/orders.queries.js';
 import { RefundsService } from '../payments/refunds.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { messages } from '../notifications/messages.js';
 import { TICKETS_DISK } from '../storage/storage.module.js';
 
 const unprocessable = (errorCode: string, message: string) =>
@@ -54,6 +57,7 @@ export class DisputesService {
     @InjectDrizzle() private readonly db: Database,
     private readonly ledger: LedgerService,
     private readonly refunds: RefundsService,
+    private readonly notifications: NotificationsService,
     @InjectDisk(TICKETS_DISK) private readonly disk: StorageDisk,
   ) {}
 
@@ -96,6 +100,21 @@ export class DisputesService {
           party: 'buyer',
           body: input.message,
         });
+        const eventName = await this.eventName(tx, order.eventId);
+        await this.notifications.queue(
+          tx,
+          order.sellerId,
+          messages.disputeOpenedSeller({ orderId, eventName }),
+        );
+        await this.notifications.queue(
+          tx,
+          await this.notifications.admins(tx),
+          messages.disputeOpenedAdmin({
+            disputeId: dispute!.id,
+            eventName,
+            reason: DISPUTE_REASON_LABELS[input.reason],
+          }),
+        );
         return dispute!;
       });
     } catch (error) {
@@ -153,9 +172,30 @@ export class DisputesService {
         attachmentSizeBytes: file.buffer.length,
       };
     }
-    await this.db
-      .insert(disputeMessages)
-      .values({ disputeId: dispute.id, authorId: user.id, party, body, ...attachment });
+    await this.db.transaction(async (tx) => {
+      const [message] = await tx
+        .insert(disputeMessages)
+        .values({ disputeId: dispute.id, authorId: user.id, party, body, ...attachment })
+        .returning({ id: disputeMessages.id });
+      const [order] = await tx.select().from(orders).where(eq(orders.id, orderId));
+      const recipients = [dispute.buyerId, dispute.sellerId].filter((id) => id !== user.id);
+      await this.notifications.queue(
+        tx,
+        recipients,
+        messages.disputeMessage({
+          orderId,
+          eventName: await this.eventName(tx, order!.eventId),
+          from:
+            party === 'admin' ? 'Resell support' : party === 'buyer' ? 'The buyer' : 'The seller',
+          messageId: message!.id,
+        }),
+      );
+    });
+  }
+
+  private async eventName(tx: Tx | Database, eventId: string): Promise<string> {
+    const [row] = await tx.select({ name: events.name }).from(events).where(eq(events.id, eventId));
+    return row?.name ?? 'your event';
   }
 
   async attachment(
@@ -218,6 +258,20 @@ export class DisputesService {
         party: 'admin',
         body: input.note,
       });
+      const eventName = await this.eventName(tx, order!.eventId);
+      for (const party of ['buyer', 'seller'] as const) {
+        await this.notifications.queue(
+          tx,
+          party === 'buyer' ? dispute!.buyerId : dispute!.sellerId,
+          messages.disputeResolved({
+            orderId: order!.id,
+            eventName,
+            party,
+            refunded: input.outcome === 'refund_buyer',
+            note: input.note,
+          }),
+        );
+      }
       return ids;
     });
     for (const id of refundIds) await this.refunds.dispatch(id);

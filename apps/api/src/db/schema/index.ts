@@ -8,3 +8,4 @@ export * from './payments.js';
 export * from './orders.js';
 export * from './auctions.js';
 export * from './trust.js';
+export * from './notifications.js';

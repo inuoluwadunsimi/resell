@@ -18,6 +18,8 @@ import {
 } from '../db/schema/index.js';
 import type { Database } from '../db/types.js';
 import { LedgerService, type Executor, type Posting, type Tx } from '../ledger/ledger.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { messages } from '../notifications/messages.js';
 import { PaystackClient, type PaystackTransfer } from '../paystack/paystack.client.js';
 
 export const PAYOUT_REFERENCE_PREFIX = 'po_';
@@ -58,6 +60,7 @@ export class PayoutsService {
     @InjectDrizzle() private readonly db: Database,
     private readonly paystack: PaystackClient,
     private readonly ledger: LedgerService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** What the user may withdraw: balance less top-ups still inside the hold period. */
@@ -271,6 +274,11 @@ export class PayoutsService {
         case 'blocked':
         case 'rejected': {
           await this.ledger.post(tx, returnedPosting(payout));
+          await this.notifications.queue(
+            tx,
+            payout.userId,
+            messages.payoutReturned({ reference: payout.reference, amountKobo: payout.amountKobo }),
+          );
           return set({
             status: transfer.status === 'reversed' ? 'reversed' : 'failed',
             paystackTransferCode: code,

@@ -5,6 +5,7 @@ import { AuthenticationModule } from '@nestjs/authentication';
 import { ScheduleModule } from '@nestjs/schedule';
 import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AdminModule } from './admin/admin.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { AuctionsModule } from './auctions/auctions.module.js';
 import { TrustModule } from './trust/trust.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -73,6 +74,7 @@ import { UsersModule } from './users/users.module.js';
     OrdersModule,
     AuctionsModule,
     TrustModule,
+    NotificationsModule,
     AdminModule,
   ],
   providers: [
