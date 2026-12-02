@@ -145,8 +145,7 @@ cookie when they call the API (`apps/web/src/lib/api/server.ts`).
 
 ## Deployment
 
-- `apps/web` → Vercel, with `API_INTERNAL_URL` pointing at the Railway API.
-- `apps/api`, Postgres, Redis → Railway (run `pnpm db:migrate` as the pre-deploy step).
-  Set `CORS_ORIGINS` to the web origin(s) and `TRUST_PROXY` so rate limits see client IPs.
-  Set `APP_URL` to the web origin and the Paystack webhook URL to
-  `https://<api host>/v1/payments/paystack/webhook`.
+Coolify on a VPS, from `docker-compose.coolify.yml` (web, api, Postgres, Redis; one
+`Dockerfile` with `api` and `web` targets). Only the web app is public; the API sits on the
+internal network behind the web app's `/api` proxy and migrates itself on start. Step by step,
+including Paystack, DNS and backups: [DEPLOY.md](DEPLOY.md).

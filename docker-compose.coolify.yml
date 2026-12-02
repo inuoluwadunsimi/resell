@@ -1,0 +1,97 @@
+# Production stack for Coolify (Docker Compose build pack).
+# In Coolify set "Docker Compose Location" to /docker-compose.coolify.yml and give the `web`
+# service your domain. Only `web` is public: the browser, Paystack's webhook and the
+# Paystack return all go through https://<domain>/api/*, which the web app proxies to `api`
+# on the internal network. See DEPLOY.md.
+#
+# ${SERVICE_*} values are generated once by Coolify and kept across deploys.
+# ${VAR:?} must be filled in under Environment Variables before the first deploy.
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+      args:
+        API_INTERNAL_URL: http://api:4000/v1
+    environment:
+      # Routes the domain you assign to `web` to container port 3000.
+      SERVICE_URL_WEB_3000: /
+      API_INTERNAL_URL: http://api:4000/v1
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgres://resell:${SERVICE_PASSWORD_64_POSTGRES}@postgres:5432/resell
+      REDIS_URL: redis://default:${SERVICE_PASSWORD_64_REDIS}@redis:6379
+      # The public site. Defaults to the domain assigned to `web`.
+      APP_URL: ${APP_URL:-${SERVICE_URL_WEB_3000}}
+      CORS_ORIGINS: ${APP_URL:-${SERVICE_URL_WEB_3000}}
+      # Requests arrive via Traefik and the web container, both on private networks: trust
+      # those and take the client IP from X-Forwarded-For.
+      TRUST_PROXY: loopback,linklocal,uniquelocal
+      OTP_SECRET: ${SERVICE_HEX_64_OTP}
+      FEE_SELLER_BPS: ${FEE_SELLER_BPS:-500}
+      FEE_BUYER_BPS: ${FEE_BUYER_BPS:-300}
+      RESEND_API_KEY: ${RESEND_API_KEY:?}
+      EMAIL_FROM: ${EMAIL_FROM:?}
+      TERMII_API_KEY: ${TERMII_API_KEY:?}
+      TERMII_SENDER_ID: ${TERMII_SENDER_ID:-Resell}
+      TERMII_CHANNEL: ${TERMII_CHANNEL:-dnd}
+      PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:?}
+      # local = the ticket-files volume below; s3 = Cloudflare R2 (set the S3_* and AWS_* vars).
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      STORAGE_ROOT: /data
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_TICKETS_BUCKET: ${S3_TICKETS_BUCKET:-resell-tickets}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+    volumes:
+      - ticket-files:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: resell
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_POSTGRES}
+      POSTGRES_DB: resell
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U resell -d resell']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${SERVICE_PASSWORD_64_REDIS}
+    command: ['sh', '-c', 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:
+  redis-data:
+  ticket-files:

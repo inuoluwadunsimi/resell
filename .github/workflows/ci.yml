@@ -55,3 +55,38 @@ jobs:
       - run: pnpm build
       - run: pnpm db:migrate
       - run: pnpm test:e2e
+
+  # Builds both images and boots the production compose stack exactly as Coolify would,
+  # with stand-in secrets: migrations, health checks and the web -> api proxy.
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SERVICE_PASSWORD_64_POSTGRES: ci-postgres-password
+      SERVICE_PASSWORD_64_REDIS: ci-redis-password
+      SERVICE_HEX_64_OTP: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      SERVICE_URL_WEB_3000: https://resell.example
+      RESEND_API_KEY: re_ci_placeholder
+      EMAIL_FROM: Resell <no-reply@resell.example>
+      TERMII_API_KEY: ci_placeholder
+      PAYSTACK_SECRET_KEY: sk_test_ci_placeholder
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and start
+        run: docker compose -f docker-compose.coolify.yml up -d --build --wait --wait-timeout 300
+      - name: API is healthy after migrating
+        run: |
+          docker compose -f docker-compose.coolify.yml exec -T api \
+            node -e "fetch('http://127.0.0.1:4000/v1/health').then(async r=>{console.log(await r.text());process.exit(r.ok?0:1)})"
+      - name: Web serves pages and proxies /api to the API
+        run: |
+          docker compose -f docker-compose.coolify.yml exec -T web node -e "
+            (async()=>{
+              const page = await fetch('http://127.0.0.1:3000/login');
+              const api = await fetch('http://127.0.0.1:3000/api/health');
+              console.log(page.status, api.status, await api.text());
+              process.exit(page.ok && api.ok ? 0 : 1);
+            })()"
+      - name: Logs
+        if: always()
+        run: docker compose -f docker-compose.coolify.yml logs --no-color --tail 200

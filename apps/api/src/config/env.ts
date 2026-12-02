@@ -20,11 +20,14 @@ export const envSchema = z
       .transform((value) =>
         value
           .split(',')
-          .map((origin) => origin.trim())
+          .map((origin) => origin.trim().replace(/\/+$/, ''))
           .filter(Boolean),
       ),
     /** Public web app origin: where Paystack sends customers back after paying. */
-    APP_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
+    APP_URL: z
+      .url({ protocol: /^https?$/ })
+      .default('http://localhost:3000')
+      .transform((url) => url.replace(/\/+$/, '')),
     /** Express "trust proxy": false, true, a hop count, or a subnet list. */
     TRUST_PROXY: z
       .string()
@@ -56,7 +59,7 @@ export const envSchema = z
     /** Private ticket files: a local folder in development, S3/R2 in production. */
     STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
     STORAGE_ROOT: z.string().default('storage'),
-    S3_ENDPOINT: z.url().optional(),
+    S3_ENDPOINT: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
     S3_REGION: z.string().default('auto'),
     S3_TICKETS_BUCKET: z.string().default('resell-tickets'),
   })
@@ -79,11 +82,14 @@ export const envSchema = z
         message: 'APP_URL must be https in production',
       });
     }
-    if (env.STORAGE_DRIVER !== 's3') {
+    // Local storage is fine on a VPS as long as it is a mounted volume (an absolute path),
+    // never the container's own filesystem, which is lost on redeploy.
+    if (env.STORAGE_DRIVER === 'local' && !env.STORAGE_ROOT.startsWith('/')) {
       ctx.addIssue({
         code: 'custom',
-        path: ['STORAGE_DRIVER'],
-        message: 'STORAGE_DRIVER must be s3 in production (local disks are lost on redeploy)',
+        path: ['STORAGE_ROOT'],
+        message:
+          'In production, STORAGE_ROOT must be an absolute path on a persistent volume (or use STORAGE_DRIVER=s3)',
       });
     }
   });

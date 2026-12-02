@@ -45,9 +45,23 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, OTP_SECRET: 'short' })).toThrow(/OTP_SECRET/);
   });
 
-  it('requires provider secrets and object storage in production', () => {
+  it('requires provider secrets and persistent storage in production', () => {
     expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow(
-      /RESEND_API_KEY[\s\S]*EMAIL_FROM[\s\S]*TERMII_API_KEY[\s\S]*PAYSTACK_SECRET_KEY[\s\S]*APP_URL[\s\S]*STORAGE_DRIVER/,
+      /RESEND_API_KEY[\s\S]*EMAIL_FROM[\s\S]*TERMII_API_KEY[\s\S]*PAYSTACK_SECRET_KEY[\s\S]*APP_URL[\s\S]*STORAGE_ROOT/,
     );
+  });
+
+  it('accepts local storage on an absolute (volume) path in production', () => {
+    const production = {
+      ...base,
+      NODE_ENV: 'production',
+      RESEND_API_KEY: 're_x',
+      EMAIL_FROM: 'Resell <no-reply@resell.ng>',
+      TERMII_API_KEY: 'tk_x',
+      PAYSTACK_SECRET_KEY: 'sk_live_x',
+      APP_URL: 'https://resell.ng',
+    };
+    expect(validateEnv({ ...production, STORAGE_ROOT: '/data' }).STORAGE_DRIVER).toBe('local');
+    expect(() => validateEnv({ ...production, STORAGE_ROOT: 'storage' })).toThrow(/STORAGE_ROOT/);
   });
 });
