@@ -1,9 +1,12 @@
 'use client';
 
-import type { OrderDto, PaymentDto } from '@resell/shared';
+import type { DisputeDto, OrderDto, PaymentDto } from '@resell/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { DisputeThread, OpenDisputeForm } from '@/components/trust/dispute-thread';
+import { RateSeller } from '@/components/trust/rate-seller';
+import { Stars } from '@/components/trust/seller-rating';
 import { FormError } from '@/components/ui/field';
 import { api, post } from '@/lib/api/client';
 import { messageOf } from '@/lib/api/errors';
@@ -15,7 +18,16 @@ export function OrderView({ initial }: { initial: OrderDto }) {
   const [order, setOrder] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState<DisputeDto | null>(null);
   const buyer = order.role === 'buyer';
+
+  async function refresh() {
+    try {
+      setOrder(await api<OrderDto>(`/orders/${order.id}`));
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  }
 
   // While the buyer is paying, ask the API (which asks Paystack) until the order moves on.
   useEffect(() => {
@@ -101,6 +113,27 @@ export function OrderView({ initial }: { initial: OrderDto }) {
         </section>
       ) : null}
 
+      {order.dispute ? (
+        <DisputeThread orderId={order.id} initial={opened} />
+      ) : order.canDispute ? (
+        <OpenDisputeForm
+          orderId={order.id}
+          onOpened={(d) => {
+            setOpened(d);
+            void refresh();
+          }}
+        />
+      ) : null}
+
+      {buyer && order.rating ? (
+        <p className="text-sm text-zinc-600">
+          You rated the seller <Stars score={order.rating.score} />
+          {order.rating.comment ? ` · “${order.rating.comment}”` : ''}
+        </p>
+      ) : buyer && order.canRate ? (
+        <RateSeller orderId={order.id} onRated={refresh} />
+      ) : null}
+
       <section className="rounded-xl border border-zinc-200 p-4">
         <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm">
           <dt className="text-zinc-500">Tickets</dt>
@@ -152,6 +185,15 @@ function StatusPanel({ order }: { order: OrderDto }) {
           : 'The listing is reserved while they pay.',
       );
     case 'paid':
+      if (order.dispute?.status === 'open') {
+        return panel(
+          'bg-amber-50 text-amber-900',
+          buyer ? 'Problem reported' : 'Payout on hold',
+          buyer
+            ? "We're holding the seller's payout while we look into it. If we decide for you, you get the full amount back."
+            : 'The buyer reported a problem with these tickets. Reply below; you are paid if we decide the sale stands.',
+        );
+      }
       return panel(
         'bg-emerald-50 text-emerald-900',
         buyer ? 'Paid. Your tickets are below.' : 'Sold',
@@ -164,6 +206,14 @@ function StatusPanel({ order }: { order: OrderDto }) {
         'bg-sky-50 text-sky-900',
         'Completed',
         buyer ? 'Enjoy the event!' : 'Your earnings have been sent to your bank account.',
+      );
+    case 'refunded':
+      return panel(
+        'bg-zinc-100 text-zinc-800',
+        'Refunded',
+        buyer
+          ? 'We refunded the full amount to where you paid from: your card or bank account, or your Resell wallet.'
+          : 'We decided the dispute for the buyer and refunded them. This sale earns you nothing.',
       );
     case 'cancelled':
       return panel(

@@ -16,6 +16,13 @@ export function ListingCard({ listing }: { listing: PublicListingDto }) {
         </p>
         <p className="text-sm text-zinc-600">
           {listing.seller.displayName}
+          {listing.seller.rating !== null ? (
+            <span>
+              {' '}
+              · <span className="text-amber-500">★</span> {listing.seller.rating.toFixed(1)} (
+              {listing.seller.ratingCount})
+            </span>
+          ) : null}
           {listing.ticketsVerified ? (
             <span className="text-emerald-700"> · Barcode checked</span>
           ) : null}

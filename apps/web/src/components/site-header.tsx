@@ -15,12 +15,19 @@ async function UserNav() {
     );
   }
   return (
-    <Link
-      href="/account"
-      className="max-w-40 truncate text-sm font-medium text-zinc-700 hover:text-zinc-900"
-    >
-      {user.displayName ?? 'Account'}
-    </Link>
+    <>
+      {user.role === 'admin' ? (
+        <Link href="/admin" className="text-sm font-medium text-sky-700 hover:text-sky-900">
+          Admin
+        </Link>
+      ) : null}
+      <Link
+        href="/account"
+        className="max-w-40 truncate text-sm font-medium text-zinc-700 hover:text-zinc-900"
+      >
+        {user.displayName ?? 'Account'}
+      </Link>
+    </>
   );
 }
 

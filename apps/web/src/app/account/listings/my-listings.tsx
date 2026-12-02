@@ -96,6 +96,15 @@ export function MyListings({ initial }: { initial: SellerListingDto[] }) {
 }
 
 function SaleLine({ sale }: { sale: ListingSaleDto }) {
+  if (sale.disputed || sale.status === 'refunded') {
+    return (
+      <p className="text-sm font-medium text-amber-800">
+        {sale.status === 'refunded'
+          ? 'Refunded to the buyer after a dispute'
+          : 'The buyer reported a problem · payout on hold'}
+      </p>
+    );
+  }
   const text =
     sale.status === 'awaiting_payment'
       ? 'A buyer is paying now'

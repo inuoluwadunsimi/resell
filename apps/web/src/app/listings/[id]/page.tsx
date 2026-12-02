@@ -10,6 +10,7 @@ import { Suspense } from 'react';
 import { BidBox } from '@/components/listings/bid-box';
 import { BuyBox } from '@/components/listings/buy-box';
 import { StatusBadge } from '@/components/listings/status-badge';
+import { SellerRating } from '@/components/trust/seller-rating';
 import { ApiError } from '@/lib/api/errors';
 import { getCurrentUser, serverApi } from '@/lib/api/server';
 import { formatEventDate, formatPrice } from '@/lib/format';
@@ -70,7 +71,9 @@ async function ListingDetail({ params }: { params: Promise<{ id: string }> }) {
             </>
           ) : null}
           <dt className="text-zinc-500">Seller</dt>
-          <dd>{listing.seller.displayName}</dd>
+          <dd>
+            <SellerRating seller={listing.seller} />
+          </dd>
           <dt className="text-zinc-500">Tickets</dt>
           <dd>
             {listing.ticketsVerified

@@ -1,7 +1,7 @@
 import 'server-only';
 import { userSchema, type UserDto } from '@resell/shared';
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { serverEnv } from '../env';
 import { ApiError } from './errors';
 
@@ -36,5 +36,12 @@ export async function getCurrentUser(): Promise<UserDto | null> {
 export async function requireUser(returnTo: string): Promise<UserDto> {
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(returnTo)}`);
+  return user;
+}
+
+/** The signed-in admin; anyone else gets a 404 so the back office isn't advertised. */
+export async function requireAdmin(returnTo: string): Promise<UserDto> {
+  const user = await requireUser(returnTo);
+  if (user.role !== 'admin') notFound();
   return user;
 }
