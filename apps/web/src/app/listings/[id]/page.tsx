@@ -128,7 +128,10 @@ async function ListingDetail({ params }: { params: Promise<{ id: string }> }) {
 
       <p className="text-xs text-zinc-500">
         Your payment is held in escrow. The seller is paid only after the event, if there&apos;s no
-        dispute.
+        dispute.{' '}
+        <Link href="/buyer-protection" className="underline underline-offset-2">
+          How buyer protection works
+        </Link>
       </p>
     </>
   );

@@ -7,6 +7,7 @@ import {
   type OtpRequestResponse,
   type OtpVerifyResponse,
 } from '@resell/shared';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
@@ -218,7 +219,15 @@ export function LoginForm() {
         {busy ? 'Sending…' : 'Send code'}
       </Button>
       <p className="text-center text-xs text-zinc-500">
-        New here? The same code creates your account.
+        New here? The same code creates your account. By continuing you accept our{' '}
+        <Link href="/terms" className="underline underline-offset-2">
+          terms
+        </Link>{' '}
+        and{' '}
+        <Link href="/privacy" className="underline underline-offset-2">
+          privacy policy
+        </Link>
+        .
       </p>
     </form>
   );
