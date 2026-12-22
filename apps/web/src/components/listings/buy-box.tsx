@@ -1,10 +1,9 @@
 'use client';
 
 import { computeFees, type CheckoutDto, type OrderDto } from '@resell/shared';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, ButtonLink } from '@/components/ui/button';
 import { FormError } from '@/components/ui/field';
 import { post } from '@/lib/api/client';
 import { messageOf } from '@/lib/api/errors';
@@ -30,12 +29,13 @@ export function BuyBox({
 
   if (walletBalance === null) {
     return (
-      <Link
+      <ButtonLink
         href={`/login?next=${encodeURIComponent(`/listings/${listingId}`)}`}
-        className="inline-flex h-11 items-center justify-center rounded-lg bg-zinc-900 px-6 text-sm font-medium text-white"
+        size="lg"
+        block
       >
         Sign in to buy
-      </Link>
+      </ButtonLink>
     );
   }
 
@@ -57,22 +57,30 @@ export function BuyBox({
 
   const canUseWallet = walletBalance >= fees.buyerTotal;
   return (
-    <div className="flex w-full flex-col gap-2 sm:w-72">
-      <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm">
-        <dt className="text-zinc-500">Tickets</dt>
-        <dd className="text-right">{formatPrice(fees.price)}</dd>
-        <dt className="text-zinc-500">Buyer fee</dt>
-        <dd className="text-right">{formatPrice(fees.buyerFee)}</dd>
-        <dt className="font-medium">Total</dt>
-        <dd className="text-right font-semibold">{formatPrice(fees.buyerTotal)}</dd>
+    <div className="flex w-full flex-col gap-3">
+      <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 border-t-2 border-dashed border-line pt-3 text-sm">
+        <dt className="text-ink-muted">Tickets</dt>
+        <dd className="type-num text-right">{formatPrice(fees.price)}</dd>
+        <dt className="text-ink-muted">Buyer fee</dt>
+        <dd className="type-num text-right">{formatPrice(fees.buyerFee)}</dd>
+        <dt className="font-semibold">Total</dt>
+        <dd className="type-num text-right text-base">{formatPrice(fees.buyerTotal)}</dd>
       </dl>
-      <Button onClick={() => buy('paystack')} disabled={busy !== null}>
+      <Button
+        size="lg"
+        block
+        onClick={() => buy('paystack')}
+        loading={busy === 'paystack'}
+        disabled={busy === 'wallet'}
+      >
         {busy === 'paystack' ? 'Opening Paystack…' : 'Pay by card, transfer or USSD'}
       </Button>
       <Button
         variant="secondary"
+        block
         onClick={() => buy('wallet')}
-        disabled={busy !== null || !canUseWallet}
+        loading={busy === 'wallet'}
+        disabled={busy === 'paystack' || !canUseWallet}
         title={canUseWallet ? undefined : 'Not enough in your wallet'}
       >
         {busy === 'wallet' ? 'Paying…' : `Pay from wallet (${formatPrice(walletBalance)})`}

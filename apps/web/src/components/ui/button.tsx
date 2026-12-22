@@ -1,22 +1,108 @@
-import type { ButtonHTMLAttributes } from 'react';
+import Link from 'next/link';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
+
+const base =
+  'inline-flex items-center justify-center gap-2 rounded-lg border font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed';
 
 const variants = {
-  primary: 'bg-zinc-900 text-white hover:bg-zinc-700 disabled:bg-zinc-400',
+  primary:
+    'border-transparent bg-pulse text-on-pulse hover:bg-pulse/88 disabled:bg-surface-raised disabled:text-ink-muted',
   secondary:
-    'border border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-50 disabled:text-zinc-400',
-  ghost: 'text-zinc-700 hover:bg-zinc-100 disabled:text-zinc-400',
-  danger: 'text-rose-700 hover:bg-rose-50 disabled:text-rose-300',
+    'border-line-control bg-transparent text-ink hover:bg-surface-raised disabled:border-line disabled:bg-transparent disabled:text-ink-muted',
+  ghost:
+    'border-transparent bg-transparent text-ink hover:bg-surface-raised disabled:bg-transparent disabled:text-ink-muted',
+  danger:
+    'border-danger bg-transparent text-danger hover:bg-danger-tint disabled:border-line disabled:bg-transparent disabled:text-ink-muted',
 } as const;
 
+const sizes = {
+  sm: 'h-9 px-3 text-sm',
+  md: 'h-11 px-4 text-sm',
+  lg: 'h-13 px-6 text-base',
+} as const;
+
+export type ButtonVariant = keyof typeof variants;
+
+export function buttonClass({
+  variant = 'primary',
+  size = 'md',
+  block = false,
+  className = '',
+}: {
+  variant?: ButtonVariant;
+  size?: keyof typeof sizes;
+  block?: boolean;
+  className?: string;
+} = {}) {
+  return `${base} ${variants[variant]} ${sizes[size]} ${block ? 'flex w-full' : ''} ${className}`;
+}
+
+function Spinner() {
+  return (
+    <span
+      aria-hidden
+      className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+    />
+  );
+}
+
+/**
+ * The one button. `loading` keeps full colour and the label, and blocks clicks.
+ * One `primary` per view: the money action.
+ */
 export function Button({
   variant = 'primary',
+  size = 'md',
+  block = false,
+  loading = false,
   className = '',
+  type = 'button',
+  children,
+  ref,
+  onClick,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof variants }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant;
+  size?: keyof typeof sizes;
+  block?: boolean;
+  loading?: boolean;
+  ref?: Ref<HTMLButtonElement>;
+}) {
   return (
     <button
-      className={`inline-flex h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed ${variants[variant]} ${className}`}
+      ref={ref}
+      type={type}
+      className={buttonClass({ variant, size, block, className })}
+      aria-busy={loading || undefined}
+      aria-disabled={loading || undefined}
+      onClick={loading ? (e) => e.preventDefault() : onClick}
       {...props}
-    />
+    >
+      {loading ? <Spinner /> : null}
+      {children}
+    </button>
+  );
+}
+
+/** A link styled as a button. */
+export function ButtonLink({
+  href,
+  variant = 'primary',
+  size = 'md',
+  block = false,
+  className = '',
+  children,
+}: {
+  href: string;
+  variant?: ButtonVariant;
+  size?: keyof typeof sizes;
+  block?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Link href={href} className={buttonClass({ variant, size, block, className })}>
+      {children}
+    </Link>
   );
 }

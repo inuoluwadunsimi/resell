@@ -4,6 +4,7 @@ import { TICKET_CONTENT_TYPES, TICKET_FILE_MAX_BYTES, type SellerListingDto } fr
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
 import { FormError } from '@/components/ui/field';
 import { del, post, upload } from '@/lib/api/client';
 import { ApiError, messageOf } from '@/lib/api/errors';
@@ -81,10 +82,8 @@ export function TicketUploader({
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="text-lg font-semibold">
-          Upload your ticket{listing.ticketCount > 1 ? 's' : ''}
-        </h2>
-        <p className="text-sm text-zinc-600">
+        <h2 className="type-display-sm">Upload your ticket{listing.ticketCount > 1 ? 's' : ''}</h2>
+        <p className="text-sm text-ink-muted">
           One file per ticket: the PDF or a clear screenshot with the QR code. Files stay private
           until a buyer pays. We check each barcode so a ticket can&apos;t be sold twice.
         </p>
@@ -94,18 +93,24 @@ export function TicketUploader({
         {listing.tickets.map((t, i) => (
           <li
             key={t.id}
-            className="flex items-center justify-between rounded-xl border border-zinc-200 p-3 text-sm"
+            className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3 text-sm"
           >
-            <span>
-              Ticket {i + 1} · {t.contentType === 'application/pdf' ? 'PDF' : 'Image'} ·{' '}
-              {kb(t.sizeBytes)}
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="font-semibold">
+                Ticket {i + 1} · {t.contentType === 'application/pdf' ? 'PDF' : 'Image'} ·{' '}
+                {kb(t.sizeBytes)}
+              </span>
               {t.barcodeDetected ? (
-                <span className="ml-2 text-emerald-700">✓ Barcode found</span>
+                <span className="inline-flex items-center gap-1 text-success">
+                  <Icon name="check" size={14} /> Barcode found
+                </span>
               ) : (
-                <span className="ml-2 text-amber-700">No barcode found</span>
+                <span className="inline-flex items-center gap-1 text-flood-text">
+                  <Icon name="alert" size={14} /> No barcode found
+                </span>
               )}
             </span>
-            <Button variant="danger" className="h-8" disabled={!!busy} onClick={() => remove(t.id)}>
+            <Button variant="danger" size="sm" disabled={!!busy} onClick={() => remove(t.id)}>
               Remove
             </Button>
           </li>
@@ -113,11 +118,12 @@ export function TicketUploader({
       </ul>
 
       {remaining > 0 ? (
-        <label className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed border-zinc-300 p-6 text-center text-sm hover:border-zinc-500">
-          <span className="font-medium">
+        <label className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed border-line-control p-6 text-center text-sm hover:bg-surface focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
+          <Icon name="upload" size={24} className="text-pulse-text" />
+          <span className="font-semibold">
             Add {remaining} ticket file{remaining === 1 ? '' : 's'}
           </span>
-          <span className="text-zinc-500">PDF, PNG, JPEG or WebP · up to 10 MB each</span>
+          <span className="text-ink-muted">PDF, PNG, JPEG or WebP · up to 10 MB each</span>
           <input
             ref={input}
             type="file"
@@ -130,13 +136,13 @@ export function TicketUploader({
         </label>
       ) : null}
 
-      {busy ? <p className="text-sm text-zinc-600">{busy}</p> : null}
+      {busy ? <p className="text-sm text-ink-muted">{busy}</p> : null}
       {error ? (
         <div className="flex flex-col gap-2">
           <FormError message={error.message} />
           {error.code === 'payout_account_required' ? (
-            <Link href="/account" className="text-sm font-medium underline underline-offset-4">
-              Add a payout account →
+            <Link href="/account" className="text-sm link font-semibold">
+              Add a payout account
             </Link>
           ) : null}
         </div>

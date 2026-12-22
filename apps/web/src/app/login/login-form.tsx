@@ -131,9 +131,9 @@ export function LoginForm() {
   if (step.name === 'code') {
     return (
       <form onSubmit={onSubmitCode} className="flex flex-col gap-4" noValidate>
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-ink-muted">
           We sent a {OTP_CODE_LENGTH}-digit code to{' '}
-          <span className="font-medium text-zinc-900">{step.display}</span>.
+          <span className="font-medium text-ink">{step.display}</span>.
         </p>
         <Field label="Code" error={error}>
           {(id) => (
@@ -156,7 +156,7 @@ export function LoginForm() {
         <div className="flex items-center justify-between text-sm">
           <button
             type="button"
-            className="text-zinc-600 underline-offset-4 hover:underline"
+            className="text-ink-muted underline-offset-4 hover:underline"
             onClick={() => {
               setStep({ name: 'contact' });
               setError(null);
@@ -166,7 +166,7 @@ export function LoginForm() {
           </button>
           <button
             type="button"
-            className="font-medium text-zinc-900 underline-offset-4 hover:underline disabled:text-zinc-400 disabled:no-underline"
+            className="font-medium text-ink underline-offset-4 hover:underline disabled:text-ink-muted disabled:no-underline"
             disabled={busy || resendIn > 0}
             onClick={onResend}
           >
@@ -182,7 +182,7 @@ export function LoginForm() {
     <form onSubmit={onSubmitContact} className="flex flex-col gap-4" noValidate>
       <div
         role="tablist"
-        className="grid grid-cols-2 rounded-lg bg-zinc-100 p-1 text-sm font-medium"
+        className="grid grid-cols-2 rounded-lg bg-surface-raised p-1 text-sm font-medium"
       >
         {(['sms', 'email'] as const).map((value) => (
           <button
@@ -195,7 +195,7 @@ export function LoginForm() {
               setContact('');
               setError(null);
             }}
-            className={`rounded-md py-2 ${channel === value ? 'bg-white shadow-sm' : 'text-zinc-600'}`}
+            className={`rounded-md py-2 ${channel === value ? 'bg-surface text-ink ring-1 ring-line-control' : 'text-ink-muted hover:text-ink'}`}
           >
             {value === 'sms' ? 'Phone' : 'Email'}
           </button>
@@ -218,13 +218,13 @@ export function LoginForm() {
       <Button type="submit" disabled={busy || !contact.trim()}>
         {busy ? 'Sending…' : 'Send code'}
       </Button>
-      <p className="text-center text-xs text-zinc-500">
+      <p className="text-center text-xs text-ink-muted">
         New here? The same code creates your account. By continuing you accept our{' '}
-        <Link href="/terms" className="underline underline-offset-2">
+        <Link href="/terms" className="link">
           terms
         </Link>{' '}
         and{' '}
-        <Link href="/privacy" className="underline underline-offset-2">
+        <Link href="/privacy" className="link">
           privacy policy
         </Link>
         .

@@ -9,11 +9,14 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { BidBox } from '@/components/listings/bid-box';
 import { BuyBox } from '@/components/listings/buy-box';
-import { StatusBadge } from '@/components/listings/status-badge';
 import { SellerRating } from '@/components/trust/seller-rating';
+import { Badge } from '@/components/ui/badge';
+import { Icon } from '@/components/ui/icon';
+import { Notice } from '@/components/ui/notice';
+import { Price } from '@/components/ui/price';
 import { ApiError } from '@/lib/api/errors';
 import { getCurrentUser, serverApi } from '@/lib/api/server';
-import { formatEventDate, formatPrice } from '@/lib/format';
+import { formatPrice, formatWhen } from '@/lib/format';
 
 async function ListingDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -36,111 +39,128 @@ async function ListingDetail({ params }: { params: Promise<{ id: string }> }) {
   const buyable = !auction && listing.status === 'active' && !isSeller && listing.priceKobo;
   const fees = listing.priceKobo ? computeFees(listing.priceKobo) : null;
 
+  const statusTone =
+    listing.status === 'sold' ? 'success' : listing.status === 'reserved' ? 'flood' : 'neutral';
+
   return (
     <>
       <Link
         href={`/events/${listing.event.slug}`}
-        className="text-sm text-zinc-600 hover:text-zinc-900"
+        className="inline-flex items-center gap-1.5 self-start text-sm text-ink-muted hover:text-ink"
       >
-        ← {listing.event.name}
+        <Icon name="arrow-left" size={16} />
+        {listing.event.name}
       </Link>
       <header className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight">
+        <span className="type-eyebrow">{auction ? 'Auction' : 'Fixed price'}</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="type-display-md">
             {listing.ticketCount} × {listing.ticketType}
           </h1>
-          {listing.status !== 'active' ? <StatusBadge status={listing.status} /> : null}
+          {listing.status !== 'active' ? <Badge tone={statusTone}>{listing.status}</Badge> : null}
         </div>
-        <p className="text-zinc-600">
-          {formatEventDate(listing.event.startsAt)} · {listing.event.venue}, {listing.event.city}
+        <p className="text-ink-muted">
+          <span className="font-semibold text-ink">{formatWhen(listing.event.startsAt)}</span> ·{' '}
+          {listing.event.venue}, {listing.event.city}
         </p>
       </header>
 
-      <section className="grid gap-6 rounded-xl border border-zinc-200 p-4 sm:grid-cols-2">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          {listing.seatInfo ? (
-            <>
-              <dt className="text-zinc-500">Seats</dt>
-              <dd>{listing.seatInfo}</dd>
-            </>
-          ) : null}
-          {listing.faceValueKobo ? (
-            <>
-              <dt className="text-zinc-500">Face value</dt>
-              <dd>{formatPrice(listing.faceValueKobo)} each</dd>
-            </>
-          ) : null}
-          <dt className="text-zinc-500">Seller</dt>
-          <dd>
-            <SellerRating seller={listing.seller} />
-          </dd>
-          <dt className="text-zinc-500">Tickets</dt>
-          <dd>
-            {listing.ticketsVerified
-              ? 'Barcode checked, not listed elsewhere on Resell'
-              : 'Not barcode-checked'}
-          </dd>
-        </dl>
-        {auctionState ? (
-          <BidBox
-            initial={auctionState}
-            isSeller={isSeller}
-            walletBalance={wallet?.balanceKobo ?? null}
-          />
-        ) : (
-          <div className="flex flex-col gap-3 sm:items-end">
-            <div className="sm:text-right">
-              <p className="text-sm text-zinc-500">{auction ? 'Starting bid' : 'Price'}</p>
-              <p className="text-3xl font-bold">
-                {formatPrice(auction ? listing.startPriceKobo : listing.priceKobo)}
-              </p>
-              {fees ? (
-                <p className="text-xs text-zinc-500">+ {formatPrice(fees.buyerFee)} buyer fee</p>
-              ) : null}
-            </div>
-            {buyable ? (
-              <BuyBox
-                listingId={listing.id}
-                priceKobo={listing.priceKobo!}
-                walletBalance={wallet?.balanceKobo ?? null}
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_340px] md:items-start">
+        <section
+          aria-label={auction ? 'Bidding' : 'Buy'}
+          className="rounded-xl border border-line bg-surface p-4 sm:p-5 md:sticky md:top-20 md:order-2"
+        >
+          {auctionState ? (
+            <BidBox
+              initial={auctionState}
+              isSeller={isSeller}
+              walletBalance={wallet?.balanceKobo ?? null}
+            />
+          ) : (
+            <div className="flex flex-col gap-4">
+              <Price
+                size="xl"
+                label={auction ? 'Starting bid' : 'Price'}
+                kobo={auction ? listing.startPriceKobo : listing.priceKobo}
+                fee={fees ? `+ ${formatPrice(fees.buyerFee)} buyer fee` : undefined}
               />
-            ) : (
-              <p className="text-sm text-zinc-600">
-                {isSeller
-                  ? 'This is your listing.'
-                  : listing.status === 'reserved'
-                    ? 'Someone is paying for this right now. Check back in a few minutes.'
-                    : listing.status === 'sold'
-                      ? 'Sold.'
-                      : 'Not available.'}
-              </p>
-            )}
-          </div>
-        )}
-      </section>
-
-      {listing.description ? (
-        <section>
-          <h2 className="mb-1 text-sm font-semibold">From the seller</h2>
-          <p className="whitespace-pre-line text-sm text-zinc-700">{listing.description}</p>
+              {buyable ? (
+                <BuyBox
+                  listingId={listing.id}
+                  priceKobo={listing.priceKobo!}
+                  walletBalance={wallet?.balanceKobo ?? null}
+                />
+              ) : (
+                <p className="text-ink-muted">
+                  {isSeller
+                    ? 'This is your listing.'
+                    : listing.status === 'reserved'
+                      ? 'Someone is paying for this right now. Check back in a few minutes.'
+                      : listing.status === 'sold'
+                        ? 'Sold.'
+                        : 'Not available.'}
+                </p>
+              )}
+            </div>
+          )}
         </section>
-      ) : null}
 
-      <p className="text-xs text-zinc-500">
-        Your payment is held in escrow. The seller is paid only after the event, if there&apos;s no
-        dispute.{' '}
-        <Link href="/buyer-protection" className="underline underline-offset-2">
-          How buyer protection works
-        </Link>
-      </p>
+        <div className="flex flex-col gap-6 md:order-1">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 rounded-xl border border-line p-4 text-sm sm:p-5">
+            {listing.seatInfo ? (
+              <>
+                <dt className="text-ink-muted">Seats</dt>
+                <dd>{listing.seatInfo}</dd>
+              </>
+            ) : null}
+            {listing.faceValueKobo ? (
+              <>
+                <dt className="text-ink-muted">Face value</dt>
+                <dd>
+                  <span className="type-num">{formatPrice(listing.faceValueKobo)}</span> each
+                </dd>
+              </>
+            ) : null}
+            <dt className="text-ink-muted">Seller</dt>
+            <dd>
+              <SellerRating seller={listing.seller} />
+            </dd>
+            <dt className="text-ink-muted">Tickets</dt>
+            <dd className="flex items-start gap-1.5">
+              {listing.ticketsVerified ? (
+                <>
+                  <Icon name="check" size={16} className="mt-0.5 text-success" />
+                  Barcode checked, not listed elsewhere on Resell
+                </>
+              ) : (
+                'Not barcode-checked'
+              )}
+            </dd>
+          </dl>
+
+          {listing.description ? (
+            <section className="flex flex-col gap-1.5">
+              <h2 className="type-eyebrow">From the seller</h2>
+              <p className="whitespace-pre-line">{listing.description}</p>
+            </section>
+          ) : null}
+
+          <Notice icon="shield-check" title="Your money is held until after the event">
+            The seller is paid only if there&apos;s no dispute.{' '}
+            <Link href="/buyer-protection" className="link">
+              How buyer protection works
+            </Link>
+          </Notice>
+        </div>
+      </div>
     </>
   );
 }
 
 export default function ListingPage({ params }: PageProps<'/listings/[id]'>) {
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-zinc-50" />}>
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:py-10">
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-surface-raised" />}>
         <ListingDetail params={params} />
       </Suspense>
     </main>

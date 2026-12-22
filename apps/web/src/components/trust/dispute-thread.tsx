@@ -10,14 +10,14 @@ import {
 } from '@resell/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Field, FormError, Select } from '@/components/ui/field';
+import { controlClass, Field, FormError, Select } from '@/components/ui/field';
 import { api, post } from '@/lib/api/client';
+import { Icon } from '@/components/ui/icon';
 import { messageOf } from '@/lib/api/errors';
 import { formatEventDate } from '@/lib/format';
 
 const PARTY_LABEL = { buyer: 'Buyer', seller: 'Seller', admin: 'Resell support' } as const;
-const textarea =
-  'w-full rounded-lg border border-zinc-300 px-3 py-2 text-base outline-none focus:border-zinc-900';
+const textarea = `${controlClass} min-h-24 py-2.5`;
 
 /** The buyer's "report a problem" form. */
 export function OpenDisputeForm({
@@ -35,8 +35,8 @@ export function OpenDisputeForm({
 
   if (!open) {
     return (
-      <div className="flex flex-col gap-1 rounded-xl border border-zinc-200 p-4">
-        <p className="text-sm text-zinc-700">
+      <div className="flex flex-col gap-1 rounded-xl border border-line p-4">
+        <p className="text-sm text-ink-muted">
           Problem with these tickets? Tell us before the seller is paid and we&apos;ll hold their
           payout while we look into it.
         </p>
@@ -63,8 +63,11 @@ export function OpenDisputeForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4 rounded-xl border border-zinc-200 p-4">
-      <h2 className="text-lg font-semibold">Report a problem</h2>
+    <form
+      onSubmit={submit}
+      className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4"
+    >
+      <h2 className="type-display-sm">Report a problem</h2>
       <Field label="What went wrong?">
         {(id) => (
           <Select
@@ -133,7 +136,7 @@ export function DisputeThread({
     return error ? (
       <FormError message={error} />
     ) : (
-      <div className="h-32 animate-pulse rounded-xl bg-zinc-50" />
+      <div className="h-32 animate-pulse rounded-xl bg-surface-raised" />
     );
   }
   const open = dispute.status === 'open';
@@ -164,10 +167,10 @@ export function DisputeThread({
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4">
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">{open ? 'Problem reported' : 'Problem resolved'}</h2>
-        <p className="text-sm text-zinc-600">
+        <h2 className="type-display-sm">{open ? 'Problem reported' : 'Problem resolved'}</h2>
+        <p className="text-sm text-ink-muted">
           {DISPUTE_REASON_LABELS[dispute.reason]}.{' '}
           {open
             ? dispute.viewerParty === 'seller'
@@ -185,24 +188,24 @@ export function DisputeThread({
         {dispute.messages.map((m) => (
           <li
             key={m.id}
-            className={`rounded-lg px-3 py-2 text-sm ${
+            className={`rounded-lg px-3 py-2 text-sm text-ink ${
               m.party === 'admin'
-                ? 'bg-sky-50 text-sky-950'
+                ? 'bg-surface-raised ring-1 ring-pulse'
                 : m.mine
-                  ? 'bg-zinc-900 text-white'
-                  : 'bg-zinc-100 text-zinc-900'
+                  ? 'ml-8 bg-pulse-tint'
+                  : 'mr-8 bg-surface-raised'
             }`}
           >
-            <p className="mb-0.5 text-xs opacity-70">
+            <p className="mb-0.5 text-xs text-ink-muted">
               {m.mine ? 'You' : PARTY_LABEL[m.party]} · {formatEventDate(m.createdAt)}
             </p>
             <p className="whitespace-pre-line">{m.body}</p>
             {m.attachment ? (
               <a
                 href={`/api/orders/${orderId}/dispute/messages/${m.id}/attachment`}
-                className="mt-1 inline-block underline underline-offset-4"
+                className="link mt-1 inline-flex items-center gap-1"
               >
-                📎 {m.attachment.name}
+                <Icon name="paperclip" size={14} /> {m.attachment.name}
               </a>
             ) : null}
           </li>

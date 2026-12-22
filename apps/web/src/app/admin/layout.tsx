@@ -13,9 +13,9 @@ const links = [
 export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8">
-      <nav className="flex flex-wrap gap-4 border-b border-zinc-200 pb-3 text-sm font-medium">
+      <nav className="flex flex-wrap gap-4 border-b border-line pb-3 text-sm font-medium">
         {links.map(([href, label]) => (
-          <Link key={href} href={href} className="text-zinc-700 hover:text-zinc-950">
+          <Link key={href} href={href} className="text-ink-muted hover:text-ink">
             {label}
           </Link>
         ))}

@@ -3,14 +3,16 @@
 import type { DisputeDto, OrderDto, PaymentDto } from '@resell/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonClass } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Notice } from '@/components/ui/notice';
 import { DisputeThread, OpenDisputeForm } from '@/components/trust/dispute-thread';
 import { RateSeller } from '@/components/trust/rate-seller';
 import { Stars } from '@/components/trust/seller-rating';
 import { FormError } from '@/components/ui/field';
 import { api, post } from '@/lib/api/client';
 import { messageOf } from '@/lib/api/errors';
-import { formatEventDate, formatPrice, formatShortDate } from '@/lib/format';
+import { formatPrice, formatShortDate, formatWhen } from '@/lib/format';
 
 const POLL_MS = 3_000;
 
@@ -63,12 +65,13 @@ export function OrderView({ initial }: { initial: OrderDto }) {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <p className="text-sm text-zinc-500">{buyer ? 'Your order' : 'Your sale'}</p>
-        <h1 className="text-2xl font-bold tracking-tight">{order.event.name}</h1>
-        <p className="text-zinc-600">
-          {formatEventDate(order.event.startsAt)} · {order.event.venue}, {order.event.city}
+        <p className="type-eyebrow">{buyer ? 'Your order' : 'Your sale'}</p>
+        <h1 className="type-display-md">{order.event.name}</h1>
+        <p className="text-ink-muted">
+          <span className="font-semibold text-ink">{formatWhen(order.event.startsAt)}</span> ·{' '}
+          {order.event.venue}, {order.event.city}
         </p>
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm">
           {order.ticketCount} × {order.ticketType}
           {order.seatInfo ? ` · ${order.seatInfo}` : ''}
         </p>
@@ -79,14 +82,11 @@ export function OrderView({ initial }: { initial: OrderDto }) {
       {buyer && order.status === 'awaiting_payment' ? (
         <div className="flex flex-wrap gap-2">
           {order.checkoutUrl ? (
-            <a
-              href={order.checkoutUrl}
-              className="inline-flex h-11 items-center rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white"
-            >
+            <a href={order.checkoutUrl} className={buttonClass({ size: 'lg' })}>
               Complete payment
             </a>
           ) : null}
-          <Button variant="ghost" onClick={cancel} disabled={busy}>
+          <Button variant="ghost" size="lg" onClick={cancel} loading={busy}>
             Cancel order
           </Button>
         </div>
@@ -94,16 +94,19 @@ export function OrderView({ initial }: { initial: OrderDto }) {
 
       {buyer && order.tickets.length ? (
         <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">Your tickets</h2>
+          <h2 className="type-display-sm">Your tickets</h2>
           <ul className="flex flex-col gap-2">
             {order.tickets.map((t) => (
               <li key={t.id}>
                 <a
                   href={`/api/orders/${order.id}/tickets/${t.id}/file`}
-                  className="flex items-center justify-between rounded-xl border border-zinc-200 px-4 py-3 text-sm hover:border-zinc-900"
+                  className="grid grid-cols-[minmax(0,1fr)_auto] rounded-xl border border-line bg-surface text-sm hover:border-line-control"
                 >
-                  <span className="font-medium">Ticket {t.position}</span>
-                  <span className="text-zinc-500">
+                  <span className="flex items-center gap-2 p-4 font-semibold">
+                    <Icon name="ticket" size={18} className="text-pulse-text" />
+                    Ticket {t.position}
+                  </span>
+                  <span className="flex items-center border-l-2 border-dashed border-line p-4 font-semibold text-pulse-text">
                     Download {t.contentType === 'application/pdf' ? 'PDF' : 'image'}
                   </span>
                 </a>
@@ -126,7 +129,7 @@ export function OrderView({ initial }: { initial: OrderDto }) {
       ) : null}
 
       {buyer && order.rating ? (
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-ink-muted">
           You rated the seller <Stars score={order.rating.score} />
           {order.rating.comment ? ` · “${order.rating.comment}”` : ''}
         </p>
@@ -134,23 +137,31 @@ export function OrderView({ initial }: { initial: OrderDto }) {
         <RateSeller orderId={order.id} onRated={refresh} />
       ) : null}
 
-      <section className="rounded-xl border border-zinc-200 p-4">
-        <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm">
-          <dt className="text-zinc-500">Tickets</dt>
-          <dd className="text-right">{formatPrice(order.priceKobo)}</dd>
+      <section className="rounded-xl border border-line bg-surface p-4">
+        <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-sm">
+          <dt className="text-ink-muted">Tickets</dt>
+          <dd className="type-num text-right">{formatPrice(order.priceKobo)}</dd>
           {buyer ? (
             <>
-              <dt className="text-zinc-500">Buyer fee</dt>
-              <dd className="text-right">{formatPrice(order.buyerFeeKobo)}</dd>
-              <dt className="font-medium">Total paid</dt>
-              <dd className="text-right font-semibold">{formatPrice(order.totalKobo)}</dd>
+              <dt className="text-ink-muted">Buyer fee</dt>
+              <dd className="type-num text-right">{formatPrice(order.buyerFeeKobo)}</dd>
+              <dt className="mt-1.5 border-t-2 border-dashed border-line pt-2 font-semibold">
+                Total paid
+              </dt>
+              <dd className="type-num mt-1.5 border-t-2 border-dashed border-line pt-2 text-right text-base">
+                {formatPrice(order.totalKobo)}
+              </dd>
             </>
           ) : (
             <>
-              <dt className="text-zinc-500">Seller fee</dt>
-              <dd className="text-right">−{formatPrice(order.sellerFeeKobo)}</dd>
-              <dt className="font-medium">You receive</dt>
-              <dd className="text-right font-semibold">{formatPrice(order.sellerPayoutKobo)}</dd>
+              <dt className="text-ink-muted">Seller fee</dt>
+              <dd className="type-num text-right">−{formatPrice(order.sellerFeeKobo)}</dd>
+              <dt className="mt-1.5 border-t-2 border-dashed border-line pt-2 font-semibold">
+                You receive
+              </dt>
+              <dd className="type-num mt-1.5 border-t-2 border-dashed border-line pt-2 text-right text-base">
+                {formatPrice(order.sellerPayoutKobo)}
+              </dd>
             </>
           )}
         </dl>
@@ -159,8 +170,9 @@ export function OrderView({ initial }: { initial: OrderDto }) {
       <FormError message={error} />
       <Link
         href={buyer ? '/account/orders' : '/account/listings'}
-        className="text-sm font-medium underline underline-offset-4"
+        className="inline-flex items-center gap-1.5 self-start text-sm text-ink-muted hover:text-ink"
       >
+        <Icon name="arrow-left" size={16} />
         {buyer ? 'All your orders' : 'All your listings'}
       </Link>
     </div>
@@ -169,25 +181,30 @@ export function OrderView({ initial }: { initial: OrderDto }) {
 
 function StatusPanel({ order }: { order: OrderDto }) {
   const buyer = order.role === 'buyer';
-  const panel = (tone: string, title: string, body: string) => (
-    <div className={`rounded-xl p-4 ${tone}`}>
-      <p className="font-semibold">{title}</p>
-      <p className="text-sm">{body}</p>
-    </div>
+  const panel = (
+    tone: 'info' | 'success' | 'warning' | 'danger',
+    title: string,
+    body: string,
+    icon?: 'clock' | 'shield-check' | 'x',
+  ) => (
+    <Notice tone={tone} title={title} icon={icon}>
+      {body}
+    </Notice>
   );
   switch (order.status) {
     case 'awaiting_payment':
       return panel(
-        'bg-violet-50 text-violet-900',
+        'info',
         buyer ? 'Waiting for your payment' : 'A buyer is paying',
         buyer
           ? `We're holding these tickets for you until ${order.expiresAt ? formatShortDate(order.expiresAt) : 'shortly'}. This page updates when your payment arrives.`
           : 'The listing is reserved while they pay.',
+        'clock',
       );
     case 'paid':
       if (order.dispute?.status === 'open') {
         return panel(
-          'bg-amber-50 text-amber-900',
+          'warning',
           buyer ? 'Problem reported' : 'Payout on hold',
           buyer
             ? "We're holding the seller's payout while we look into it. If we decide for you, you get the full amount back."
@@ -195,21 +212,21 @@ function StatusPanel({ order }: { order: OrderDto }) {
         );
       }
       return panel(
-        'bg-emerald-50 text-emerald-900',
+        'success',
         buyer ? 'Paid. Your tickets are below.' : 'Sold',
         buyer
-          ? `Your payment is held in escrow. The seller is paid ${order.releaseAt ? `after ${formatShortDate(order.releaseAt)}` : 'after the event'}.`
+          ? `Your money is held until after the event. The seller is paid ${order.releaseAt ? `after ${formatShortDate(order.releaseAt)}` : 'after the event'}.`
           : `You'll be paid ${order.releaseAt ? `after ${formatShortDate(order.releaseAt)}` : 'after the event'}, to your default bank account.`,
       );
     case 'completed':
       return panel(
-        'bg-sky-50 text-sky-900',
+        'success',
         'Completed',
         buyer ? 'Enjoy the event!' : 'Your earnings have been sent to your bank account.',
       );
     case 'refunded':
       return panel(
-        'bg-zinc-100 text-zinc-800',
+        'info',
         'Refunded',
         buyer
           ? 'We refunded the full amount to where you paid from: your card or bank account, or your Resell wallet.'
@@ -217,11 +234,12 @@ function StatusPanel({ order }: { order: OrderDto }) {
       );
     case 'cancelled':
       return panel(
-        'bg-zinc-100 text-zinc-800',
+        'info',
         'Cancelled',
         buyer
           ? "This order wasn't paid. If money left your account, it will be added to your Resell wallet."
           : 'The buyer did not pay. Your listing is available again.',
+        'x',
       );
   }
 }

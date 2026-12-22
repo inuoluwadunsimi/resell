@@ -20,12 +20,12 @@ async function Onboarding({
 
 export default function OnboardingPage({ searchParams }: PageProps<'/onboarding'>) {
   return (
-    <main className="mx-auto flex max-w-sm flex-col gap-6 px-4 py-12">
+    <main className="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-10 sm:py-16">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Welcome to Resell</h1>
-        <p className="mt-1 text-sm text-zinc-600">What should we call you?</p>
+        <h1 className="type-display-md">Welcome to Resell</h1>
+        <p className="mt-1 text-sm text-ink-muted">What should we call you?</p>
       </div>
-      <Suspense fallback={<div className="h-32 animate-pulse rounded-lg bg-zinc-50" />}>
+      <Suspense fallback={<div className="h-32 animate-pulse rounded-lg bg-surface-raised" />}>
         <Onboarding searchParams={searchParams} />
       </Suspense>
     </main>

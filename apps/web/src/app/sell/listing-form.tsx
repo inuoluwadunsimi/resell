@@ -98,19 +98,15 @@ export function ListingForm({
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
-      <div className="flex items-start justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm">
+      <div className="flex items-start justify-between gap-3 rounded-xl bg-surface p-3 text-sm">
         <div>
           <p className="font-medium">{event.name}</p>
-          <p className="text-zinc-600">
+          <p className="text-ink-muted">
             {formatEventDate(event.startsAt)} · {event.venue}
           </p>
         </div>
         {!existing ? (
-          <button
-            type="button"
-            className="shrink-0 underline underline-offset-4"
-            onClick={onChangeEvent}
-          >
+          <button type="button" className="shrink-0 link" onClick={onChangeEvent}>
             Change
           </button>
         ) : null}
@@ -118,7 +114,7 @@ export function ListingForm({
 
       <div
         role="tablist"
-        className="grid grid-cols-2 rounded-lg bg-zinc-100 p-1 text-sm font-medium"
+        className="grid grid-cols-2 rounded-lg bg-surface-raised p-1 text-sm font-medium"
       >
         {(['fixed', 'auction'] as const).map((value) => (
           <button
@@ -127,7 +123,7 @@ export function ListingForm({
             role="tab"
             aria-selected={type === value}
             onClick={() => setType(value)}
-            className={`rounded-md py-2 ${type === value ? 'bg-white shadow-sm' : 'text-zinc-600'}`}
+            className={`h-10 rounded-md ${type === value ? 'bg-surface text-ink ring-1 ring-line-control' : 'text-ink-muted hover:text-ink'}`}
           >
             {value === 'fixed' ? 'Fixed price' : 'Auction'}
           </button>
@@ -231,10 +227,10 @@ export function ListingForm({
       )}
 
       {fees ? (
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-ink-muted">
           {type === 'auction' ? 'At the starting bid, you' : 'You'} receive{' '}
-          <span className="font-semibold text-zinc-900">{formatPrice(fees.sellerPayout)}</span>{' '}
-          after a 5% fee, paid out after the event.
+          <span className="type-num text-ink">{formatPrice(fees.sellerPayout)}</span> after a 5%
+          fee, paid out after the event.
         </p>
       ) : null}
 
@@ -246,7 +242,7 @@ export function ListingForm({
             onChange={set('description')}
             rows={3}
             maxLength={1000}
-            className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-base outline-none focus:border-zinc-900"
+            className="w-full rounded-lg border border-line-control bg-surface-raised px-3 py-2.5 text-base text-ink placeholder:text-ink-muted"
           />
         )}
       </Field>

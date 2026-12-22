@@ -3,7 +3,8 @@
 import { RATING_COMMENT_MAX } from '@resell/shared';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { FormError } from '@/components/ui/field';
+import { Field, FormError, Textarea } from '@/components/ui/field';
+import { Icon } from '@/components/ui/icon';
 import { post } from '@/lib/api/client';
 import { messageOf } from '@/lib/api/errors';
 
@@ -29,8 +30,11 @@ export function RateSeller({ orderId, onRated }: { orderId: string; onRated: () 
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4">
-      <h2 className="text-lg font-semibold">How was the seller?</h2>
+    <form
+      onSubmit={submit}
+      className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4"
+    >
+      <h2 className="type-display-sm">How was the seller?</h2>
       <div className="flex gap-1" role="radiogroup" aria-label="Rating">
         {[1, 2, 3, 4, 5].map((n) => (
           <button
@@ -40,23 +44,27 @@ export function RateSeller({ orderId, onRated }: { orderId: string; onRated: () 
             aria-checked={score === n}
             aria-label={`${n} star${n === 1 ? '' : 's'}`}
             onClick={() => setScore(n)}
-            className={`text-3xl leading-none ${n <= score ? 'text-amber-500' : 'text-zinc-300'} hover:text-amber-400`}
+            className={`grid size-11 place-items-center rounded-lg ${n <= score ? 'text-flood-text' : 'text-line-control'} hover:text-flood-text`}
           >
-            ★
+            <Icon name="star" size={30} filled={n <= score} />
           </button>
         ))}
       </div>
-      <textarea
-        value={comment}
-        onChange={(e) => setComment(e.target.value)}
-        maxLength={RATING_COMMENT_MAX}
-        rows={2}
-        placeholder="Anything other buyers should know? (optional)"
-        className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-base outline-none focus:border-zinc-900"
-      />
+      <Field label="Comment (optional)" hint="Other buyers will see this on the seller's profile.">
+        {(id, aria) => (
+          <Textarea
+            id={id}
+            {...aria}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            maxLength={RATING_COMMENT_MAX}
+            rows={2}
+          />
+        )}
+      </Field>
       <FormError message={error} />
       <div>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" loading={busy}>
           Submit rating
         </Button>
       </div>

@@ -7,13 +7,15 @@ import {
   type BidResultDto,
   type MyBidDto,
 } from '@resell/shared';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, ButtonLink } from '@/components/ui/button';
+import { Countdown } from '@/components/ui/countdown';
+import { Icon } from '@/components/ui/icon';
+import { Price } from '@/components/ui/price';
 import { Field, FormError, Input } from '@/components/ui/field';
 import { api, post } from '@/lib/api/client';
 import { messageOf } from '@/lib/api/errors';
-import { formatEventDate, formatPrice } from '@/lib/format';
+import { formatEventDate, formatPrice, formatWhen } from '@/lib/format';
 
 const POLL_MS = 5_000;
 
@@ -56,12 +58,13 @@ export function BidBox({
       {auction.myBid ? <MyBid auction={auction} bid={auction.myBid} onChange={setAuction} /> : null}
       {open && !isSeller ? (
         balance === null ? (
-          <Link
+          <ButtonLink
             href={`/login?next=${encodeURIComponent(`/listings/${auction.listingId}`)}`}
-            className="inline-flex h-11 items-center justify-center rounded-lg bg-zinc-900 px-6 text-sm font-medium text-white"
+            size="lg"
+            block
           >
             Sign in to bid
-          </Link>
+          </ButtonLink>
         ) : (
           <BidForm
             // Re-prefill when someone else bids.
@@ -76,7 +79,7 @@ export function BidBox({
         )
       ) : null}
       {isSeller && open ? (
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-ink-muted">
           This is your auction. It can&apos;t be cancelled once someone bids.
         </p>
       ) : null}
@@ -89,14 +92,16 @@ function Summary({ auction }: { auction: AuctionDto }) {
   const open = auction.status === 'open';
   const hasBids = auction.currentBidKobo !== null;
   return (
-    <div className="flex flex-col gap-1">
-      <p className="text-sm text-zinc-500">
-        {hasBids ? (open ? 'Current bid' : 'Winning bid') : 'Starting bid'}
-      </p>
-      <p className="text-3xl font-bold">
-        {formatPrice(auction.currentBidKobo ?? auction.startPriceKobo)}
-      </p>
-      <p className="text-sm text-zinc-600">
+    <div className="flex flex-col gap-2">
+      <div className="flex items-start justify-between gap-3">
+        <Price
+          size="xl"
+          label={hasBids ? (open ? 'Top bid' : 'Winning bid') : 'Starting bid'}
+          kobo={auction.currentBidKobo ?? auction.startPriceKobo}
+        />
+        {open ? <Countdown endsAt={auction.endsAt} endedLabel="Closing…" /> : null}
+      </div>
+      <p className="text-sm text-ink-muted">
         {auction.bidCount} {auction.bidCount === 1 ? 'bid' : 'bids'}
         {auction.bidderCount > 1 ? ` from ${auction.bidderCount} bidders` : ''}
         {auction.reserveMet === null
@@ -106,34 +111,17 @@ function Summary({ auction }: { auction: AuctionDto }) {
             : ' · Reserve not met yet'}
       </p>
       {open ? (
-        <Countdown endsAt={auction.endsAt} />
+        <p className="text-[13px] leading-[18px] text-ink-muted">
+          Ends {formatWhen(auction.endsAt)}
+        </p>
       ) : (
-        <p className="text-sm font-medium text-zinc-800">
+        <p className="text-sm font-semibold">
           {auction.reserveMet === false || !hasBids
             ? 'Auction ended without a sale.'
             : 'Auction ended.'}
         </p>
       )}
     </div>
-  );
-}
-
-function Countdown({ endsAt }: { endsAt: string }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(timer);
-  }, []);
-  const left = Math.max(0, new Date(endsAt).getTime() - now);
-  const d = Math.floor(left / 86_400_000);
-  const h = Math.floor((left % 86_400_000) / 3_600_000);
-  const m = Math.floor((left % 3_600_000) / 60_000);
-  const s = Math.floor((left % 60_000) / 1_000);
-  const text = d > 0 ? `${d}d ${h}h ${m}m` : h > 0 ? `${h}h ${m}m ${s}s` : `${m}m ${s}s`;
-  return (
-    <p className={`text-sm ${left < 5 * 60_000 ? 'font-semibold text-rose-700' : 'text-zinc-600'}`}>
-      {left > 0 ? `Ends in ${text}` : 'Closing…'} · {formatEventDate(endsAt)}
-    </p>
   );
 }
 
@@ -164,51 +152,48 @@ function MyBid({
 
   const refunds = bid.fundings.filter((f) => f.status === 'refunded');
   let headline: string | null = null;
-  let tone = 'border-zinc-200 bg-zinc-50';
+  let tone = 'bg-surface-raised';
   if (bid.status === 'won') {
     headline = `You won with ${formatPrice(bid.amountKobo)}.`;
-    tone = 'border-emerald-200 bg-emerald-50';
+    tone = 'bg-success-tint';
   } else if (bid.status === 'lost') {
     headline = "You didn't win this auction. Your money has been returned.";
   } else if (bid.status === 'withdrawn') {
     headline = 'You withdrew your bid. Your money has been returned.';
   } else if (bid.amountKobo > 0 && bid.leading) {
     headline = `You're the highest bidder at ${formatPrice(bid.amountKobo)}.`;
-    tone = 'border-emerald-200 bg-emerald-50';
+    tone = 'bg-pulse-tint';
   } else if (bid.amountKobo > 0) {
     headline = `You've been outbid. Your ${formatPrice(bid.heldKobo)} is still held: raise your bid by paying only the difference, or take it back.`;
-    tone = 'border-amber-200 bg-amber-50';
+    tone = 'bg-surface-raised ring-1 ring-flood-text';
   }
 
   if (!headline && !bid.pendingPayment && !refunds.length) return null;
   return (
-    <div className={`flex flex-col gap-2 rounded-lg border p-3 text-sm ${tone}`}>
-      {headline ? <p className="font-medium">{headline}</p> : null}
+    <div className={`flex flex-col gap-2 rounded-lg p-3 text-sm ${tone}`}>
+      {headline ? <p className="font-semibold">{headline}</p> : null}
       {bid.status === 'won' && bid.orderId ? (
-        <Link href={`/orders/${bid.orderId}`} className="font-medium underline underline-offset-4">
+        <ButtonLink href={`/orders/${bid.orderId}`} block>
           Get your tickets
-        </Link>
+        </ButtonLink>
       ) : null}
       {bid.pendingPayment ? (
         <p>
           Waiting for your {formatPrice(bid.pendingPayment.amountKobo)} payment to bid{' '}
           {formatPrice(bid.pendingPayment.bidKobo)}.{' '}
           {bid.pendingPayment.checkoutUrl ? (
-            <a
-              href={bid.pendingPayment.checkoutUrl}
-              className="font-medium underline underline-offset-4"
-            >
+            <a href={bid.pendingPayment.checkoutUrl} className="link font-semibold">
               Finish paying
             </a>
           ) : null}
-          <span className="block text-xs text-zinc-600">
+          <span className="mt-1 block text-[13px] leading-[18px] text-ink-muted">
             Your bid counts once the payment arrives. If someone outbids it first, the payment is
             refunded.
           </span>
         </p>
       ) : null}
       {refunds.length ? (
-        <ul className="text-xs text-zinc-600">
+        <ul className="text-[13px] leading-[18px] text-ink-muted">
           {refunds.map((f) => (
             <li key={f.id}>
               {formatPrice(f.amountKobo)} refund to your card or account:{' '}
@@ -222,7 +207,7 @@ function MyBid({
         </ul>
       ) : null}
       {open && bid.status === 'active' && !bid.leading && bid.heldKobo > 0 ? (
-        <Button variant="secondary" onClick={withdraw} disabled={busy} className="self-start">
+        <Button variant="secondary" onClick={withdraw} loading={busy} className="self-start">
           {busy ? 'Returning…' : `Take back ${formatPrice(bid.heldKobo)}`}
         </Button>
       ) : null}
@@ -293,36 +278,47 @@ function BidForm({
         )}
       </Field>
       {valid ? (
-        <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm">
-          <dt className="text-zinc-500">Bid</dt>
-          <dd className="text-right">{formatPrice(fees.price)}</dd>
-          <dt className="text-zinc-500">Buyer fee</dt>
-          <dd className="text-right">{formatPrice(fees.buyerFee)}</dd>
+        <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 border-t-2 border-dashed border-line pt-3 text-sm">
+          <dt className="text-ink-muted">Bid</dt>
+          <dd className="type-num text-right">{formatPrice(fees.price)}</dd>
+          <dt className="text-ink-muted">Buyer fee</dt>
+          <dd className="type-num text-right">{formatPrice(fees.buyerFee)}</dd>
           {alreadyHeld ? (
             <>
-              <dt className="text-zinc-500">Already held</dt>
-              <dd className="text-right">−{formatPrice(alreadyHeld)}</dd>
+              <dt className="text-ink-muted">Already held</dt>
+              <dd className="type-num text-right">−{formatPrice(alreadyHeld)}</dd>
             </>
           ) : null}
-          <dt className="font-medium">You pay now</dt>
-          <dd className="text-right font-semibold">{formatPrice(payNow)}</dd>
+          <dt className="font-semibold">You pay now</dt>
+          <dd className="type-num text-right text-base">{formatPrice(payNow)}</dd>
         </dl>
       ) : null}
-      <Button type="submit" disabled={busy !== null || !valid}>
+      <Button
+        type="submit"
+        size="lg"
+        block
+        loading={busy === 'paystack'}
+        disabled={busy === 'wallet' || !valid}
+      >
         {busy === 'paystack' ? 'Opening Paystack…' : 'Bid with card, transfer or USSD'}
       </Button>
       <Button
         type="button"
         variant="secondary"
+        block
         onClick={() => bid('wallet')}
-        disabled={busy !== null || !valid || walletBalance < payNow}
+        loading={busy === 'wallet'}
+        disabled={busy === 'paystack' || !valid || walletBalance < payNow}
         title={walletBalance < payNow ? 'Not enough in your wallet' : undefined}
       >
         {busy === 'wallet' ? 'Bidding…' : `Bid from wallet (${formatPrice(walletBalance)})`}
       </Button>
-      <p className="text-xs text-zinc-500">
-        Your money is held while you&apos;re in the auction. If you don&apos;t win, it goes back to
-        where it came from: your wallet, card or bank account.
+      <p className="flex items-start gap-1.5 text-[13px] leading-[18px] text-ink-muted">
+        <Icon name="shield-check" size={16} className="mt-px text-success" />
+        <span>
+          Your money is held while you&apos;re in the auction. If you don&apos;t win, it goes back
+          to where it came from: your wallet, card or bank account.
+        </span>
       </p>
       <FormError message={error} />
     </form>
@@ -333,16 +329,16 @@ function History({ auction }: { auction: AuctionDto }) {
   if (!auction.history.length) return null;
   return (
     <section className="flex flex-col gap-1">
-      <h2 className="text-sm font-semibold">Bid history</h2>
-      <ul className="divide-y divide-zinc-100 text-sm">
+      <h2 className="type-eyebrow">Bid history</h2>
+      <ul className="divide-y divide-line text-sm">
         {auction.history.map((h, i) => (
           <li key={`${h.createdAt}-${i}`} className="flex justify-between py-1.5">
-            <span className={h.mine ? 'font-medium' : 'text-zinc-600'}>
+            <span className={h.mine ? 'font-semibold text-pulse-text' : 'text-ink-muted'}>
               {h.mine ? 'You' : h.bidder}
             </span>
             <span>
-              {formatPrice(h.amountKobo)}
-              <span className="ml-2 text-xs text-zinc-500">{formatEventDate(h.createdAt)}</span>
+              <span className="type-num">{formatPrice(h.amountKobo)}</span>
+              <span className="ml-2 text-xs text-ink-muted">{formatEventDate(h.createdAt)}</span>
             </span>
           </li>
         ))}

@@ -77,7 +77,7 @@ export function EventPicker({ onPick }: { onPick: (event: EventDto) => void }) {
     <div className="flex flex-col gap-6">
       <form
         onSubmit={onImport}
-        className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4"
+        className="flex flex-col gap-3 rounded-xl border border-line p-4"
         noValidate
       >
         <Field
@@ -101,16 +101,15 @@ export function EventPicker({ onPick }: { onPick: (event: EventDto) => void }) {
           )}
         </Field>
         {found ? (
-          <div className="flex flex-col gap-2 rounded-lg bg-emerald-50 p-3 text-sm">
-            <p className="text-emerald-900">This event is already on Resell:</p>
+          <div className="flex flex-col gap-2 rounded-lg bg-success-tint p-3 text-sm">
+            <p className="text-success">This event is already on Resell:</p>
             <EventOption event={found} onPick={onPick} />
           </div>
         ) : null}
       </form>
 
-      <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-zinc-400">
-        <span className="h-px flex-1 bg-zinc-200" /> or search{' '}
-        <span className="h-px flex-1 bg-zinc-200" />
+      <div className="type-eyebrow flex items-center gap-3">
+        <span className="h-px flex-1 bg-line" /> or search <span className="h-px flex-1 bg-line" />
       </div>
 
       <FormError message={error} />
@@ -132,7 +131,7 @@ export function EventPicker({ onPick }: { onPick: (event: EventDto) => void }) {
             </li>
           ))}
           {!results.length ? (
-            <li className="text-sm text-zinc-600">No upcoming events match.</li>
+            <li className="text-sm text-ink-muted">No upcoming events match.</li>
           ) : null}
         </ul>
       ) : null}
@@ -148,10 +147,10 @@ function EventOption({ event, onPick }: { event: EventDto; onPick: (e: EventDto)
     <button
       type="button"
       onClick={() => onPick(event)}
-      className="flex w-full flex-col rounded-xl border border-zinc-200 bg-white p-3 text-left hover:border-zinc-900"
+      className="flex w-full flex-col rounded-xl border border-line bg-surface p-3 text-left hover:border-line-control"
     >
-      <span className="font-medium">{event.name}</span>
-      <span className="text-sm text-zinc-600">
+      <span className="font-semibold">{event.name}</span>
+      <span className="text-sm text-ink-muted">
         {formatEventDate(event.startsAt)} · {event.venue}, {event.city}
       </span>
     </button>
@@ -208,7 +207,7 @@ function CreateEvent({
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
       {imported ? (
-        <div className="flex items-center gap-3 rounded-lg bg-zinc-50 p-3 text-sm">
+        <div className="flex items-center gap-3 rounded-lg bg-surface p-3 text-sm">
           {imported.imageUrl ? (
             <img
               src={imported.imageUrl}
@@ -217,12 +216,10 @@ function CreateEvent({
               className="h-14 w-14 shrink-0 rounded-md object-cover"
             />
           ) : null}
-          <p className="text-zinc-600">
+          <p className="text-ink-muted">
             Filled in from{' '}
-            <span className="font-medium text-zinc-900">
-              {new URL(imported.sourceUrl).hostname}
-            </span>
-            . Check the details before continuing.
+            <span className="font-medium text-ink">{new URL(imported.sourceUrl).hostname}</span>.
+            Check the details before continuing.
           </p>
         </div>
       ) : null}

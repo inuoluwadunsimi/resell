@@ -8,7 +8,10 @@ import {
   type ResolvedBankAccount,
 } from '@resell/shared';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Icon } from '@/components/ui/icon';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Field, FormError, Input, Select } from '@/components/ui/field';
 import { api, del, post } from '@/lib/api/client';
 import { messageOf } from '@/lib/api/errors';
@@ -18,6 +21,7 @@ export function BankAccounts() {
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirm, dialog] = useConfirm(messageOf);
 
   const load = useCallback(async () => {
     try {
@@ -48,32 +52,33 @@ export function BankAccounts() {
     return error ? (
       <FormError message={error} />
     ) : (
-      <div className="h-24 animate-pulse rounded-xl bg-zinc-50" />
+      <div className="h-24 animate-pulse rounded-xl bg-surface-raised" />
     );
   }
 
   return (
     <div className="flex flex-col gap-4">
+      {dialog}
       <FormError message={error} />
       {accounts.length === 0 && !adding ? (
-        <p className="text-sm text-zinc-600">Add the account you want sale proceeds paid into.</p>
+        <p className="text-sm text-ink-muted">Add the account you want sale proceeds paid into.</p>
       ) : null}
       <ul className="flex flex-col gap-2">
         {accounts.map((a) => (
           <li
             key={a.id}
-            className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-4 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="min-w-0">
-              <p className="truncate font-medium">
-                {a.accountName}
+              <p className="flex items-center gap-2 font-semibold">
+                <span className="truncate">{a.accountName}</span>
                 {a.isDefault ? (
-                  <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                  <Badge tone="success" icon="check">
                     Default
-                  </span>
+                  </Badge>
                 ) : null}
               </p>
-              <p className="text-sm text-zinc-600">
+              <p className="text-sm text-ink-muted">
                 {a.bankName} · {a.accountNumber}
               </p>
             </div>
@@ -81,8 +86,9 @@ export function BankAccounts() {
               {!a.isDefault ? (
                 <Button
                   variant="ghost"
-                  className="h-9"
-                  disabled={busyId !== null}
+                  size="sm"
+                  loading={busyId === a.id}
+                  disabled={busyId !== null && busyId !== a.id}
                   onClick={() => act(a.id, () => post(`/me/bank-accounts/${a.id}/default`))}
                 >
                   Make default
@@ -90,13 +96,21 @@ export function BankAccounts() {
               ) : null}
               <Button
                 variant="danger"
-                className="h-9"
+                size="sm"
                 disabled={busyId !== null}
-                onClick={() => {
-                  if (confirm(`Remove ${a.bankName} ${a.accountNumber}?`)) {
-                    void act(a.id, () => del(`/me/bank-accounts/${a.id}`));
-                  }
-                }}
+                onClick={() =>
+                  confirm({
+                    title: 'Remove this bank account?',
+                    body: `${a.bankName} · ${a.accountNumber} will no longer receive payouts.`,
+                    confirmLabel: 'Remove account',
+                    cancelLabel: 'Keep it',
+                    tone: 'danger',
+                    action: async () => {
+                      await del(`/me/bank-accounts/${a.id}`);
+                      await load();
+                    },
+                  })
+                }
               >
                 Remove
               </Button>
@@ -117,7 +131,7 @@ export function BankAccounts() {
           Add bank account
         </Button>
       ) : (
-        <p className="text-sm text-zinc-500">You can save up to {MAX_BANK_ACCOUNTS} accounts.</p>
+        <p className="text-sm text-ink-muted">You can save up to {MAX_BANK_ACCOUNTS} accounts.</p>
       )}
     </div>
   );
@@ -176,7 +190,7 @@ function AddBankAccount({
   return (
     <form
       onSubmit={onSubmit}
-      className="flex flex-col gap-4 rounded-xl border border-zinc-200 p-4"
+      className="flex flex-col gap-4 rounded-xl border border-line p-4"
       noValidate
     >
       <Field label="Bank">
@@ -209,9 +223,11 @@ function AddBankAccount({
       </Field>
       <div aria-live="polite" className="min-h-6 text-sm">
         {resolving ? (
-          <span className="text-zinc-500">Checking account…</span>
+          <span className="text-ink-muted">Checking account…</span>
         ) : resolved ? (
-          <span className="font-medium text-emerald-800">✓ {resolved.accountName}</span>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-success">
+            <Icon name="check" size={16} /> {resolved.accountName}
+          </span>
         ) : null}
       </div>
       <FormError message={error} />

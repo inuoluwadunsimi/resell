@@ -1,50 +1,94 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import {
+  useId,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type Ref,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react';
+import { Icon } from './icon';
+import { Notice } from './notice';
 
-const control =
-  'h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10 disabled:bg-zinc-50';
+export const controlClass =
+  'w-full rounded-lg border border-line-control bg-surface-raised px-3 text-base text-ink placeholder:text-ink-muted placeholder:opacity-100 aria-[invalid=true]:border-danger disabled:opacity-55';
 
+type Aria = { 'aria-describedby'?: string; 'aria-invalid'?: true };
+
+/**
+ * Label, control, then a hint or an error. `children` gets the control id and
+ * aria props to spread onto the control.
+ */
 export function Field({
   label,
   hint,
   error,
   children,
+  className = '',
 }: {
-  label: string;
+  label: ReactNode;
   hint?: ReactNode;
   error?: string | null;
-  children: (id: string) => ReactNode;
+  children: (id: string, aria: Aria) => ReactNode;
+  className?: string;
 }) {
   const id = useId();
+  const msgId = `${id}-msg`;
+  const aria: Aria = {
+    'aria-describedby': error || hint ? msgId : undefined,
+    'aria-invalid': error ? true : undefined,
+  };
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-zinc-800">
+    <div className={`flex flex-col gap-1.5 ${className}`}>
+      <label htmlFor={id} className="text-sm font-semibold text-ink">
         {label}
       </label>
-      {children(id)}
+      {children(id, aria)}
       {error ? (
-        <p role="alert" className="text-sm text-rose-700">
+        <p
+          id={msgId}
+          role="alert"
+          className="flex items-start gap-1 text-[13px] leading-[18px] text-danger"
+        >
+          <Icon name="alert" size={16} className="mt-px" />
           {error}
         </p>
       ) : hint ? (
-        <p className="text-sm text-zinc-500">{hint}</p>
+        <p id={msgId} className="text-[13px] leading-[18px] text-ink-muted">
+          {hint}
+        </p>
       ) : null}
     </div>
   );
 }
 
-export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={`${control} ${props.className ?? ''}`} />;
+export function Input({
+  className = '',
+  ref,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
+  return <input ref={ref} {...props} className={`${controlClass} h-11 ${className}`} />;
 }
 
-export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={`${control} ${props.className ?? ''}`} />;
+export function Select({
+  className = '',
+  ref,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { ref?: Ref<HTMLSelectElement> }) {
+  return <select ref={ref} {...props} className={`${controlClass} h-11 ${className}`} />;
 }
 
+export function Textarea({
+  className = '',
+  ref,
+  ...props
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
+  return (
+    <textarea ref={ref} {...props} className={`${controlClass} min-h-24 py-2.5 ${className}`} />
+  );
+}
+
+/** A form-level error. */
 export function FormError({ message }: { message: string | null }) {
   if (!message) return null;
-  return (
-    <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
-      {message}
-    </p>
-  );
+  return <Notice tone="danger">{message}</Notice>;
 }

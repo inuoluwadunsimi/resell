@@ -65,7 +65,7 @@ export function PaymentStatus() {
   }, [reference, valid, router]);
 
   const back = (
-    <Link href="/wallet" className="text-sm font-medium underline underline-offset-4">
+    <Link href="/wallet" className="text-sm link font-semibold">
       Go to your wallet
     </Link>
   );
@@ -74,15 +74,15 @@ export function PaymentStatus() {
     case 'checking':
       return (
         <>
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-zinc-200 border-t-zinc-900" />
-          <p className="text-zinc-600">Confirming your payment with Paystack…</p>
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-line border-t-pulse" />
+          <p className="text-ink-muted">Confirming your payment with Paystack…</p>
         </>
       );
     case 'slow':
       return (
         <>
-          <h1 className="text-xl font-semibold">Still confirming</h1>
-          <p className="text-zinc-600">
+          <h1 className="type-display-md">Still confirming</h1>
+          <p className="text-ink-muted">
             Your bank hasn&apos;t confirmed the payment yet. Transfers can take a few minutes. If
             money left your account, your wallet will be credited automatically.
           </p>
@@ -92,10 +92,10 @@ export function PaymentStatus() {
     case 'signed-out':
       return (
         <>
-          <h1 className="text-xl font-semibold">Sign in to see this payment</h1>
+          <h1 className="type-display-md">Sign in to see this payment</h1>
           <Link
             href={`/login?next=${encodeURIComponent(`/payments/callback?reference=${reference}`)}`}
-            className="text-sm font-medium underline underline-offset-4"
+            className="text-sm link font-semibold"
           >
             Sign in
           </Link>
@@ -104,7 +104,7 @@ export function PaymentStatus() {
     case 'invalid':
       return (
         <>
-          <h1 className="text-xl font-semibold">We couldn&apos;t find that payment</h1>
+          <h1 className="type-display-md">We couldn&apos;t find that payment</h1>
           {back}
         </>
       );
@@ -113,8 +113,8 @@ export function PaymentStatus() {
       if (payment.status === 'succeeded') {
         return (
           <>
-            <h1 className="text-xl font-semibold text-emerald-800">Payment received</h1>
-            <p className="text-zinc-600">
+            <h1 className="type-display-md">Payment received</h1>
+            <p className="text-ink-muted">
               {formatPrice(payment.amountKobo)} has been added to your wallet.
             </p>
             {back}
@@ -124,8 +124,8 @@ export function PaymentStatus() {
       if (payment.status === 'needs_review') {
         return (
           <>
-            <h1 className="text-xl font-semibold">We&apos;re checking this payment</h1>
-            <p className="text-zinc-600">
+            <h1 className="type-display-md">We&apos;re checking this payment</h1>
+            <p className="text-ink-muted">
               Something didn&apos;t match, so our team is reviewing it. You don&apos;t need to pay
               again.
             </p>
@@ -135,8 +135,8 @@ export function PaymentStatus() {
       }
       return (
         <>
-          <h1 className="text-xl font-semibold">Payment not completed</h1>
-          <p className="text-zinc-600">
+          <h1 className="type-display-md">Payment not completed</h1>
+          <p className="text-ink-muted">
             The payment didn&apos;t go through. If your bank debited you, it will reverse the
             charge. You can try again.
           </p>

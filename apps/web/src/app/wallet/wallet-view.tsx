@@ -61,11 +61,13 @@ export function WalletView({ wallet, payouts }: { wallet: WalletDto; payouts: Pa
 
   return (
     <div className="flex flex-col gap-8">
-      <section className="rounded-xl bg-zinc-900 p-6 text-white">
-        <p className="text-sm text-zinc-300">Balance</p>
-        <p className="mt-1 text-3xl font-bold tracking-tight">{formatPrice(wallet.balanceKobo)}</p>
+      <section className="relative overflow-hidden rounded-xl bg-pulse p-6 text-on-pulse">
+        <p className="text-xs leading-4 font-semibold tracking-[0.08em] uppercase">Balance</p>
+        <p className="type-num mt-2 text-[40px] leading-none tracking-[-0.02em]">
+          {formatPrice(wallet.balanceKobo)}
+        </p>
         {wallet.withdrawableKobo < wallet.balanceKobo ? (
-          <p className="mt-1 text-sm text-zinc-300">
+          <p className="mt-3 max-w-[52ch] text-sm">
             {formatPrice(wallet.withdrawableKobo)} can be withdrawn now. Top-ups can be spent
             straight away and withdrawn after {TOPUP_WITHDRAWAL_HOLD_DAYS} days.
           </p>
@@ -73,14 +75,14 @@ export function WalletView({ wallet, payouts }: { wallet: WalletDto; payouts: Pa
       </section>
 
       <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
-        <h2 className="text-lg font-semibold">Top up</h2>
+        <h2 className="type-display-sm">Top up</h2>
         <div className="flex flex-wrap gap-2">
           {QUICK_AMOUNTS.map((kobo) => (
             <button
               key={kobo}
               type="button"
               onClick={() => setNaira(String(kobo / 100))}
-              className="rounded-full border border-zinc-300 px-3 py-1 text-sm hover:border-zinc-900"
+              className="type-num h-9 rounded-full border border-line-control px-3.5 text-sm hover:bg-surface-raised"
             >
               {formatPrice(kobo)}
             </button>
@@ -99,7 +101,7 @@ export function WalletView({ wallet, payouts }: { wallet: WalletDto; payouts: Pa
                 onChange={(e) => setNaira(e.target.value)}
                 placeholder="10,000"
               />
-              <Button type="submit" disabled={busy || !naira.trim()} className="shrink-0">
+              <Button type="submit" loading={busy} disabled={!naira.trim()} className="shrink-0">
                 {busy ? 'Opening Paystack…' : 'Continue'}
               </Button>
             </div>
@@ -112,8 +114,8 @@ export function WalletView({ wallet, payouts }: { wallet: WalletDto; payouts: Pa
 
       {payouts.length ? (
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Transfers to your bank</h2>
-          <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200">
+          <h2 className="type-display-sm">Transfers to your bank</h2>
+          <ul className="divide-y divide-line rounded-xl border border-line">
             {payouts.map((p) => (
               <li key={p.id} className="flex items-center justify-between px-4 py-3 text-sm">
                 <div>
@@ -121,11 +123,11 @@ export function WalletView({ wallet, payouts }: { wallet: WalletDto; payouts: Pa
                     {p.reason === 'sale' ? 'Sale payout' : 'Withdrawal'} to {p.bankName} ••
                     {p.accountNumberLast4}
                   </p>
-                  <p className="text-zinc-500">
+                  <p className="text-ink-muted">
                     {formatShortDate(p.createdAt)} · {payoutStatus[p.status]}
                   </p>
                 </div>
-                <span className="font-medium">{formatPrice(p.amountKobo)}</span>
+                <span className="type-num">{formatPrice(p.amountKobo)}</span>
               </li>
             ))}
           </ul>
@@ -133,18 +135,16 @@ export function WalletView({ wallet, payouts }: { wallet: WalletDto; payouts: Pa
       ) : null}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">History</h2>
+        <h2 className="type-display-sm">History</h2>
         {wallet.entries.length ? (
-          <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200">
+          <ul className="divide-y divide-line rounded-xl border border-line">
             {wallet.entries.map((entry) => (
               <li key={entry.id} className="flex items-center justify-between px-4 py-3 text-sm">
                 <div>
                   <p className="font-medium">{entry.description}</p>
-                  <p className="text-zinc-500">{formatShortDate(entry.createdAt)}</p>
+                  <p className="text-ink-muted">{formatShortDate(entry.createdAt)}</p>
                 </div>
-                <span
-                  className={entry.amountKobo > 0 ? 'font-medium text-emerald-700' : 'font-medium'}
-                >
+                <span className={entry.amountKobo > 0 ? 'type-num text-success' : 'type-num'}>
                   {entry.amountKobo > 0 ? '+' : '−'}
                   {formatPrice(Math.abs(entry.amountKobo))}
                 </span>
@@ -152,7 +152,7 @@ export function WalletView({ wallet, payouts }: { wallet: WalletDto; payouts: Pa
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-zinc-600">No activity yet.</p>
+          <p className="text-sm text-ink-muted">No activity yet.</p>
         )}
       </section>
     </div>
@@ -187,13 +187,13 @@ function WithdrawForm({ max }: { max: number }) {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
-      <h2 className="text-lg font-semibold">Withdraw</h2>
+      <h2 className="type-display-sm">Withdraw</h2>
       <Field
         label="Amount (₦)"
         hint={
           <>
             Up to {formatPrice(max)}, to your default{' '}
-            <Link href="/account" className="underline underline-offset-2">
+            <Link href="/account" className="link">
               payout account
             </Link>
             .
@@ -217,7 +217,7 @@ function WithdrawForm({ max }: { max: number }) {
             >
               All
             </Button>
-            <Button type="submit" disabled={busy || !naira.trim()} className="shrink-0">
+            <Button type="submit" loading={busy} disabled={!naira.trim()} className="shrink-0">
               {busy ? 'Sending…' : 'Withdraw'}
             </Button>
           </div>

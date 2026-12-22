@@ -1,1 +1,180 @@
 @import 'tailwindcss';
+
+/*
+ * Resell design system tokens (Night default, Day via <html data-theme="day">).
+ * Source of truth: the Resell design system, project/tokens.json.
+ */
+:root,
+[data-theme='night'] {
+  color-scheme: dark;
+  --ground: #0c0a11;
+  --surface: #16131d;
+  --surface-raised: #211d2b;
+  --line: #2e2939;
+  --line-control: #7a7290;
+  --ink: #f6f3fa;
+  --ink-muted: #a79fb6;
+  --pulse: #ff4f8b;
+  --on-pulse: #0c0a11;
+  --pulse-text: #ff7eaa;
+  --pulse-tint: #3a1426;
+  --flood: #ffb627;
+  --on-flood: #0c0a11;
+  --flood-text: #ffb627;
+  --success: #3dd68c;
+  --success-tint: #0f2e22;
+  --danger: #ff6b6b;
+  --danger-tint: #3a1518;
+  --focus: var(--pulse-text);
+  --scrim: rgba(6, 5, 9, 0.72);
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme='day'] {
+  color-scheme: light;
+  --ground: #f7f5fa;
+  --surface: #ffffff;
+  --surface-raised: #f1eef6;
+  --line: #e2dde9;
+  --line-control: #857d94;
+  --ink: #16121d;
+  --ink-muted: #5b5468;
+  --pulse: #e0195f;
+  --on-pulse: #ffffff;
+  --pulse-text: #c0134f;
+  --pulse-tint: #fce4ee;
+  --flood: #ffb627;
+  --on-flood: #16121d;
+  --flood-text: #8a5a00;
+  --success: #0b7a4b;
+  --success-tint: #e2f4ea;
+  --danger: #c62828;
+  --danger-tint: #fde7e7;
+  --scrim: rgba(22, 18, 29, 0.48);
+  --shadow-pop: 0 16px 40px rgba(22, 18, 29, 0.16);
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-line: var(--line);
+  --color-line-control: var(--line-control);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-pulse: var(--pulse);
+  --color-on-pulse: var(--on-pulse);
+  --color-pulse-text: var(--pulse-text);
+  --color-pulse-tint: var(--pulse-tint);
+  --color-flood: var(--flood);
+  --color-on-flood: var(--on-flood);
+  --color-flood-text: var(--flood-text);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-focus: var(--focus);
+  --color-scrim: var(--scrim);
+  --shadow-pop: var(--shadow-pop);
+  --font-display: var(--font-archivo-expanded), 'Arial Black', system-ui, sans-serif;
+  --font-sans: var(--font-archivo), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, Menlo, monospace;
+}
+
+/* Type styles from the design system. Display styles are always uppercase. */
+@utility type-display-xl {
+  font-family: var(--font-display);
+  font-size: 64px;
+  line-height: 0.96;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+@utility type-display-lg {
+  font-family: var(--font-display);
+  font-size: 38px;
+  line-height: 0.98;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+@utility type-display-md {
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1.05;
+  font-weight: 800;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+@utility type-display-sm {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.1;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+@utility type-eyebrow {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+@utility type-num {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  html {
+    background: var(--ground);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 22px;
+    -webkit-font-smoothing: antialiased;
+  }
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [tabindex] {
+    &:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+  }
+  ::selection {
+    background: var(--pulse);
+    color: var(--on-pulse);
+  }
+}
+
+/* Links inside running text (legal pages, notices). */
+@utility link {
+  color: var(--pulse-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  &:hover {
+    color: var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,8 +1,8 @@
 import type { SellerListingDto } from '@resell/shared';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { Suspense } from 'react';
 import { requireUser, serverApi } from '@/lib/api/server';
+import { ButtonLink } from '@/components/ui/button';
 import { MyListings } from './my-listings';
 
 export const metadata: Metadata = { title: 'My listings' };
@@ -14,17 +14,14 @@ async function Listings() {
 
 export default function MyListingsPage() {
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:py-12">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">My listings</h1>
-        <Link
-          href="/sell"
-          className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white"
-        >
+        <h1 className="type-display-md">My listings</h1>
+        <ButtonLink href="/sell" variant="secondary" size="sm">
           Sell a ticket
-        </Link>
+        </ButtonLink>
       </div>
-      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-zinc-50" />}>
+      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-surface-raised" />}>
         <Listings />
       </Suspense>
     </main>

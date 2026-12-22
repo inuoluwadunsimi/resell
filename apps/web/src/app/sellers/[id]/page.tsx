@@ -23,8 +23,8 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold tracking-tight">{seller.displayName}</h1>
-        <p className="text-sm text-zinc-600">
+        <h1 className="type-display-md">{seller.displayName}</h1>
+        <p className="text-sm text-ink-muted">
           On Resell since {new Date(seller.memberSince).getFullYear()} · {stats.salesCount}{' '}
           completed sale{stats.salesCount === 1 ? '' : 's'}
         </p>
@@ -32,28 +32,28 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
           <p className="text-lg">
             <Stars score={Math.round(stats.rating)} />{' '}
             <span className="font-semibold">{stats.rating.toFixed(1)}</span>{' '}
-            <span className="text-sm text-zinc-600">
+            <span className="text-sm text-ink-muted">
               from {stats.ratingCount} rating{stats.ratingCount === 1 ? '' : 's'}
             </span>
           </p>
         ) : (
-          <p className="text-sm text-zinc-500">No ratings yet.</p>
+          <p className="text-sm text-ink-muted">No ratings yet.</p>
         )}
       </header>
 
       {seller.reviews.length ? (
         <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">What buyers say</h2>
+          <h2 className="type-display-sm">What buyers say</h2>
           <ul className="flex flex-col gap-2">
             {seller.reviews.map((r, i) => (
-              <li key={i} className="rounded-xl border border-zinc-200 p-4 text-sm">
+              <li key={i} className="rounded-xl border border-line bg-surface p-4 text-sm">
                 <p>
                   <Stars score={r.score} />{' '}
-                  <span className="text-zinc-500">
+                  <span className="text-ink-muted">
                     {r.eventName} · {formatShortDate(r.createdAt)}
                   </span>
                 </p>
-                {r.comment ? <p className="mt-1 text-zinc-800">{r.comment}</p> : null}
+                {r.comment ? <p className="mt-1 text-ink">{r.comment}</p> : null}
               </li>
             ))}
           </ul>
@@ -65,8 +65,8 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
 
 export default function SellerPage({ params }: PageProps<'/sellers/[id]'>) {
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
-      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-zinc-50" />}>
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:py-12">
+      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-surface-raised" />}>
         <Profile params={params} />
       </Suspense>
     </main>

@@ -4,7 +4,9 @@ import type { EventDto, SellerListingDto } from '@resell/shared';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ButtonLink, buttonClass } from '@/components/ui/button';
 import { FormError } from '@/components/ui/field';
+import { Notice } from '@/components/ui/notice';
 import { api } from '@/lib/api/client';
 import { messageOf } from '@/lib/api/errors';
 import { EventPicker } from './event-picker';
@@ -67,11 +69,11 @@ export function SellWizard() {
   return (
     <div className="flex flex-col gap-6">
       {step.name !== 'done' && step.name !== 'loading' ? (
-        <ol className="flex gap-2 text-xs font-medium">
+        <ol className="flex gap-2 text-xs leading-4 font-semibold tracking-[0.06em] uppercase">
           {steps.map((label, i) => (
             <li
               key={label}
-              className={`flex-1 border-t-2 pt-2 ${i <= index ? 'border-zinc-900 text-zinc-900' : 'border-zinc-200 text-zinc-400'}`}
+              className={`flex-1 border-t-2 pt-2 ${i <= index ? 'border-pulse text-ink' : 'border-line text-ink-muted'}`}
             >
               {i + 1}. {label}
             </li>
@@ -81,7 +83,7 @@ export function SellWizard() {
       <FormError message={error} />
 
       {step.name === 'loading' ? (
-        <div className="h-40 animate-pulse rounded-xl bg-zinc-50" />
+        <div className="h-40 animate-pulse rounded-xl bg-surface-raised" />
       ) : null}
       {step.name === 'event' ? (
         <EventPicker onPick={(event) => setStep({ name: 'details', event })} />
@@ -105,22 +107,27 @@ export function SellWizard() {
         />
       ) : null}
       {step.name === 'done' ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-5">
-          <p className="text-lg font-semibold text-emerald-900">
+        <div className="flex flex-col gap-4">
+          <Notice
+            tone={step.listing.status === 'active' ? 'success' : 'info'}
+            title={
+              step.listing.status === 'active'
+                ? 'Your listing is live.'
+                : `This listing is ${step.listing.status}.`
+            }
+          >
             {step.listing.status === 'active'
-              ? 'Your listing is live 🎉'
-              : `This listing is ${step.listing.status}`}
-          </p>
-          <div className="flex flex-wrap gap-3 text-sm font-medium">
-            <Link href={`/listings/${step.listing.id}`} className="underline underline-offset-4">
-              View listing
-            </Link>
-            <Link href="/account/listings" className="underline underline-offset-4">
+              ? 'Buyers can see it now. We’ll email you when it sells.'
+              : null}
+          </Notice>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href={`/listings/${step.listing.id}`}>View listing</ButtonLink>
+            <ButtonLink href="/account/listings" variant="secondary">
               My listings
-            </Link>
+            </ButtonLink>
             <Link
               href="/sell"
-              className="underline underline-offset-4"
+              className={buttonClass({ variant: 'ghost' })}
               onClick={() => setStep({ name: 'event' })}
             >
               Sell another

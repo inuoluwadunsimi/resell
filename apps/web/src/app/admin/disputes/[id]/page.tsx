@@ -21,7 +21,7 @@ async function Dispute({ params }: { params: Promise<{ id: string }> }) {
   }
   const o = d.order;
   const person = (p: AdminDisputeDto['buyer'], role: string) => (
-    <Link href={`/admin/users?q=${p.id}`} className="underline underline-offset-4">
+    <Link href={`/admin/users?q=${p.id}`} className="link">
       {p.displayName ?? `${role} ${p.id.slice(0, 8)}`}
       {p.strikes ? ` (${p.strikes} strike${p.strikes === 1 ? '' : 's'})` : ''}
     </Link>
@@ -30,34 +30,34 @@ async function Dispute({ params }: { params: Promise<{ id: string }> }) {
     <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
       <div className="flex flex-col gap-4">
         <header>
-          <h1 className="text-2xl font-bold tracking-tight">{o.event.name}</h1>
-          <p className="text-sm text-zinc-600">
+          <h1 className="type-display-md">{o.event.name}</h1>
+          <p className="text-sm text-ink-muted">
             {formatEventDate(o.event.startsAt)} · {o.event.venue}, {o.event.city}
           </p>
         </header>
         <DisputeThread orderId={o.id} initial={d} />
       </div>
       <aside className="flex flex-col gap-4">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-xl border border-zinc-200 p-4 text-sm">
-          <dt className="text-zinc-500">Buyer</dt>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-xl border border-line p-4 text-sm">
+          <dt className="text-ink-muted">Buyer</dt>
           <dd>{person(d.buyer, 'Buyer')}</dd>
-          <dt className="text-zinc-500">Seller</dt>
+          <dt className="text-ink-muted">Seller</dt>
           <dd>{person(d.seller, 'Seller')}</dd>
-          <dt className="text-zinc-500">Tickets</dt>
+          <dt className="text-ink-muted">Tickets</dt>
           <dd>
             {o.ticketCount} × {o.ticketType}
           </dd>
-          <dt className="text-zinc-500">Paid</dt>
+          <dt className="text-ink-muted">Paid</dt>
           <dd>
             {formatPrice(o.totalKobo)} ({o.paymentMethod})
           </dd>
-          <dt className="text-zinc-500">Order</dt>
+          <dt className="text-ink-muted">Order</dt>
           <dd>{o.status}</dd>
-          <dt className="text-zinc-500">Paid at</dt>
+          <dt className="text-ink-muted">Paid at</dt>
           <dd>{o.paidAt ? formatEventDate(o.paidAt) : '—'}</dd>
-          <dt className="text-zinc-500">Release</dt>
+          <dt className="text-ink-muted">Release</dt>
           <dd>{o.releaseAt ? formatEventDate(o.releaseAt) : '—'}</dd>
-          <dt className="text-zinc-500">Opened by buyer</dt>
+          <dt className="text-ink-muted">Opened by buyer</dt>
           <dd>{o.ticketsFirstViewedAt ? formatEventDate(o.ticketsFirstViewedAt) : 'Never'}</dd>
         </dl>
         <section className="flex flex-col gap-1 text-sm">
@@ -66,7 +66,7 @@ async function Dispute({ params }: { params: Promise<{ id: string }> }) {
             <a
               key={t.id}
               href={`/api/admin/disputes/${d.id}/tickets/${t.id}/file`}
-              className="underline underline-offset-4"
+              className="link"
             >
               Ticket {t.position}
               {t.barcodeDetected ? ' (barcode read at upload)' : ' (no barcode)'}
@@ -81,7 +81,7 @@ async function Dispute({ params }: { params: Promise<{ id: string }> }) {
 
 export default function AdminDisputePage({ params }: PageProps<'/admin/disputes/[id]'>) {
   return (
-    <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-zinc-50" />}>
+    <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-surface-raised" />}>
       <Dispute params={params} />
     </Suspense>
   );

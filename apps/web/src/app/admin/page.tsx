@@ -30,21 +30,21 @@ async function Summary() {
           <Link
             key={label}
             href={href}
-            className={`rounded-xl border p-4 hover:border-zinc-900 ${n ? 'border-amber-300 bg-amber-50' : 'border-zinc-200'}`}
+            className={`rounded-xl border p-4 hover:border-line-control ${n ? 'border-flood-text bg-surface-raised' : 'border-line'}`}
           >
-            <p className="text-sm text-zinc-600">{label}</p>
+            <p className="text-sm text-ink-muted">{label}</p>
             <p className="text-2xl font-bold">{n}</p>
           </Link>
         ))}
       </section>
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Ledger</h2>
-        <dl className="grid grid-cols-[1fr_auto] gap-y-1 rounded-xl border border-zinc-200 p-4 text-sm">
+        <h2 className="type-display-sm">Ledger</h2>
+        <dl className="grid grid-cols-[1fr_auto] gap-y-1 rounded-xl border border-line p-4 text-sm">
           {Object.entries(s.balances)
             .sort(([a], [b]) => a.localeCompare(b))
             .map(([code, kobo]) => (
               <div key={code} className="contents">
-                <dt className="text-zinc-600">{BALANCE_LABELS[code] ?? code}</dt>
+                <dt className="text-ink-muted">{BALANCE_LABELS[code] ?? code}</dt>
                 <dd className="text-right font-medium tabular-nums">{formatPrice(kobo)}</dd>
               </div>
             ))}
@@ -56,7 +56,7 @@ async function Summary() {
 
 export default function AdminHome() {
   return (
-    <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-zinc-50" />}>
+    <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-surface-raised" />}>
       <Summary />
     </Suspense>
   );

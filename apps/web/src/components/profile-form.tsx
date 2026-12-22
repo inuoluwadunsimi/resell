@@ -65,7 +65,7 @@ export function ProfileForm({
         <Button type="submit" disabled={status === 'saving'}>
           {status === 'saving' ? 'Saving…' : submitLabel}
         </Button>
-        {status === 'saved' ? <span className="text-sm text-emerald-700">Saved</span> : null}
+        {status === 'saved' ? <span className="text-sm text-success">Saved</span> : null}
       </div>
     </form>
   );

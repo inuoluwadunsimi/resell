@@ -1,15 +1,15 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { buttonClass } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Logo } from '@/components/ui/logo';
 import { getCurrentUser } from '@/lib/api/server';
 
 async function UserNav() {
   const user = await getCurrentUser().catch(() => null);
   if (!user) {
     return (
-      <Link
-        href="/login"
-        className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white"
-      >
+      <Link href="/login" className={buttonClass({ variant: 'ghost', size: 'sm' })}>
         Sign in
       </Link>
     );
@@ -17,15 +17,17 @@ async function UserNav() {
   return (
     <>
       {user.role === 'admin' ? (
-        <Link href="/admin" className="text-sm font-medium text-sky-700 hover:text-sky-900">
+        <Link href="/admin" className={buttonClass({ variant: 'ghost', size: 'sm' })}>
           Admin
         </Link>
       ) : null}
       <Link
         href="/account"
-        className="max-w-40 truncate text-sm font-medium text-zinc-700 hover:text-zinc-900"
+        className={buttonClass({ variant: 'ghost', size: 'sm', className: 'max-w-44' })}
       >
-        {user.displayName ?? 'Account'}
+        <Icon name="user" size={16} />
+        <span className="hidden truncate sm:inline">{user.displayName ?? 'Account'}</span>
+        <span className="sr-only sm:hidden">Account</span>
       </Link>
     </>
   );
@@ -33,16 +35,17 @@ async function UserNav() {
 
 export function SiteHeader() {
   return (
-    <header className="border-b border-zinc-200">
-      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
-        <Link href="/" className="text-lg font-semibold">
-          Resell
+    <header className="sticky top-0 z-30 border-b border-line bg-ground/92 backdrop-blur">
+      <div className="mx-auto flex h-15 max-w-5xl items-center justify-between gap-3 px-4">
+        <Link href="/" aria-label="Resell home" className="rounded text-ink">
+          <Logo size={22} label="" className="sm:hidden" variant="mark" />
+          <Logo size={22} label="" className="hidden sm:block" />
         </Link>
-        <nav className="flex items-center gap-4">
-          <Link href="/sell" className="text-sm font-medium text-zinc-700 hover:text-zinc-900">
-            Sell
+        <nav aria-label="Main" className="flex items-center gap-1">
+          <Link href="/sell" className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+            Sell tickets
           </Link>
-          <Suspense fallback={<span className="h-9 w-16 animate-pulse rounded-lg bg-zinc-100" />}>
+          <Suspense fallback={<span className="h-9 w-20" aria-hidden />}>
             <UserNav />
           </Suspense>
         </nav>
