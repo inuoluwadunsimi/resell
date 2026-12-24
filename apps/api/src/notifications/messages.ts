@@ -1,4 +1,5 @@
 import { formatNaira } from '@resell/shared';
+import { emailButton, emailLayout, emailParagraph } from './email-layout.js';
 
 /** A notification before it is addressed: rendered to email (always) and SMS (when `sms` is set). */
 export interface Message {
@@ -189,21 +190,17 @@ export const messages = {
   }),
 };
 
-const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
 export function renderEmail(m: Message, appUrl: string): { text: string; html: string } {
   const url = m.action ? new URL(m.action.path, appUrl).toString() : null;
   const text = [...m.paragraphs, ...(url ? [`${m.action!.label}: ${url}`] : []), '— Resell'].join(
     '\n\n',
   );
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f4f4f5;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#18181b">
-<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:24px">
-<p style="margin:0 0 16px;font-size:18px;font-weight:700">Resell</p>
-<h1 style="margin:0 0 16px;font-size:20px">${escape(m.subject)}</h1>
-${m.paragraphs.map((p) => `<p style="margin:0 0 12px;line-height:1.5">${escape(p)}</p>`).join('\n')}
-${url ? `<p style="margin:20px 0 0"><a href="${escape(url)}" style="display:inline-block;background:#18181b;color:#fff;text-decoration:none;padding:12px 18px;border-radius:8px;font-weight:600">${escape(m.action!.label)}</a></p>` : ''}
-</div>
-<p style="max-width:520px;margin:12px auto 0;font-size:12px;color:#71717a">You're getting this because of activity on your Resell account.</p>
-</body></html>`;
+  const html = emailLayout({
+    title: m.subject,
+    preheader: m.paragraphs[0] ?? m.subject,
+    body:
+      m.paragraphs.map(emailParagraph).join('\n') + (url ? emailButton(m.action!.label, url) : ''),
+    footer: "You're getting this because of activity on your Resell account.",
+  });
   return { text, html };
 }

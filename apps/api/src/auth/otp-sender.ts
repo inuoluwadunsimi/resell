@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { OtpChannel } from '@resell/shared';
 import { fetchJson } from '../common/http.js';
+import { emailCode, emailLayout, emailParagraph } from '../notifications/email-layout.js';
 
 export interface OtpSender {
   send(destination: string, code: string, ttlMinutes: number): Promise<void>;
@@ -11,6 +12,21 @@ export type OtpSenders = Record<OtpChannel, OtpSender>;
 
 const smsText = (code: string, ttlMinutes: number) =>
   `Your Resell code is ${code}. It expires in ${ttlMinutes} minutes. Never share it with anyone.`;
+
+export const otpEmailHtml = (code: string, ttlMinutes: number) =>
+  emailLayout({
+    title: 'Your sign-in code',
+    preheader: `${code} is your Resell sign-in code. It expires in ${ttlMinutes} minutes.`,
+    body: [
+      emailParagraph('Enter this code to sign in to Resell:'),
+      emailCode(code),
+      emailParagraph(
+        `It expires in ${ttlMinutes} minutes. Never share it with anyone, including us.`,
+      ),
+    ].join('\n'),
+    footer:
+      "If you didn't ask for this code, you can ignore this email. Nobody can sign in without it.",
+  });
 
 export class ResendEmailSender implements OtpSender {
   constructor(
@@ -27,7 +43,7 @@ export class ResendEmailSender implements OtpSender {
         to: [destination],
         subject: `${code} is your Resell sign-in code`,
         text: `${smsText(code, ttlMinutes)}\n\nIf you didn't request this, you can ignore this email.`,
-        html: `<p>Your Resell sign-in code is:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>It expires in ${ttlMinutes} minutes. Never share it with anyone.</p><p style="color:#71717a">If you didn't request this, you can ignore this email.</p>`,
+        html: otpEmailHtml(code, ttlMinutes),
       }),
     });
   }
