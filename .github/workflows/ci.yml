@@ -55,6 +55,15 @@ jobs:
       - run: pnpm build
       - run: pnpm db:migrate
       - run: pnpm test:e2e
+      - run: pnpm --filter @resell/web exec playwright install --with-deps chromium
+      # Starts the built API and web app, seeds an event, and checks the pages in a browser.
+      - run: pnpm test:browser
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
 
   # Builds both images and boots the production compose stack exactly as Coolify would,
   # with stand-in secrets: migrations, health checks and the web -> api proxy.

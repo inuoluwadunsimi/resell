@@ -19,3 +19,7 @@ next-env.d.ts
 
 # Local file storage (STORAGE_DRIVER=local)
 /apps/api/storage/
+
+# Playwright
+/apps/web/playwright-report/
+/apps/web/test-results/
